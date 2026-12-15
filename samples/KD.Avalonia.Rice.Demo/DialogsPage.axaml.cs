@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using KD.Avalonia.Rice.Controls;
 using KD.Avalonia.Rice.Dialogs;
 
 namespace KD.Avalonia.Rice.Demo;
@@ -26,6 +27,38 @@ public partial class DialogsPage : UserControl
 
         CustomButtonsButton.Click += async (_, _) => await ShowCustomButtons();
         CustomViewButton.Click += async (_, _) => await ShowCustomView();
+        SplashButton.Click += async (_, _) => await ShowSplash(async _ => await Task.Delay(2000));
+        SplashIndeterminateButton.Click += async (_, _) => await ShowSplash(async splash =>
+        {
+            foreach (var step in new[] { "Connecting to the server…", "Signing in…", "Synchronizing projects…" })
+            {
+                splash.Report(step);
+                await Task.Delay(1000);
+            }
+        });
+        SplashPercentButton.Click += async (_, _) => await ShowSplash(async splash =>
+        {
+            for (var i = 0; i <= 100; i += 2)
+            {
+                splash.Report($"Indexing files ({i / 2} of 50)…", i);
+                await Task.Delay(50);
+            }
+        });
+    }
+
+    // Outside the startup a splash screen is shown and closed like any window; Report sets the bottom line.
+    private static async Task ShowSplash(Func<RiceSplashScreen, Task> work)
+    {
+        var splash = new RiceSplashScreen();
+        splash.Show();
+        try
+        {
+            await work(splash);
+        }
+        finally
+        {
+            splash.Close();
+        }
     }
 
     private Window? Owner => TopLevel.GetTopLevel(this) as Window;

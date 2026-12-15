@@ -16,6 +16,7 @@ themes that every control relies on.
 | [RiceProgressBar](rice-progress-bar.md) | Horizontal progress bar, 0–100 % or indeterminate (sliding) |
 | [RiceSpinner](rice-spinner.md) | Small busy indicator for buttons and status lines |
 | [RiceLoadingOverlay](rice-loading-overlay.md) | Covers and blocks content while it loads, with ring and message |
+| [RiceSplashScreen](rice-splash-screen.md) | Startup window with the app's name and version; optional loading step and progress bar (indeterminate or 0–100 %) |
 | [Dialogs](rice-dialog.md) | `RiceDialog`: frameless message, question and custom view dialogs with the system icons |
 | [Toasts](rice-toast.md) | `RiceToast`: self-closing info / success / warning / error notifications in a corner of the window |
 | [RiceInfoBar](rice-info-bar.md) | Message bar in the page: info / success / warning / error, with action and close button |

@@ -1,0 +1,24 @@
+<rice:RiceWindow xmlns="https://github.com/avaloniaui"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls"
+                 x:Class="KD.Avalonia.Rice.Controls.RiceSplashScreen"
+                 Width="480" Height="300"
+                 CanResize="False" CanMinimize="False" CanMaximize="False"
+                 ShowTitleBar="False" ShowThemeToggle="False"
+                 WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="*,Auto" Margin="32,28,32,24">
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4">
+      <Image Name="IconImage" Width="72" Height="72" Margin="0,0,0,12" HorizontalAlignment="Center" />
+      <TextBlock Name="NameText" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"
+                 TextAlignment="Center" TextWrapping="Wrap" />
+      <TextBlock Name="VersionText" HorizontalAlignment="Center"
+                 Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+    </StackPanel>
+    <!-- Loading: the current step in small letters, the progress bar under it. -->
+    <StackPanel Name="PART_ProgressPanel" Grid.Row="1" Spacing="6" IsVisible="False">
+      <TextBlock Name="PART_StatusText" FontSize="11" TextTrimming="CharacterEllipsis"
+                 Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+      <rice:RiceProgressBar Name="PART_ProgressBar" Thickness="4" IsIndeterminate="True" />
+    </StackPanel>
+  </Grid>
+</rice:RiceWindow>

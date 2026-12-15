@@ -12,7 +12,7 @@ Catppuccin) plus a Windows 11 theme – each with light and dark variants.
 
 Controls that follow the theme: side menu with sub items (`RiceSideMenu`), a VS Code / JetBrains like icon-only
 activity bar (`RiceActivityBar`), card (`RiceCard`), group box
-(`RiceGroupBox`), chat (`RiceChat`), progress ring and bar (`RiceProgressRing`, `RiceProgressBar`), busy spinner (`RiceSpinner`), loading overlay (`RiceLoadingOverlay`), a theme
+(`RiceGroupBox`), chat (`RiceChat`), progress ring and bar (`RiceProgressRing`, `RiceProgressBar`), busy spinner (`RiceSpinner`), loading overlay (`RiceLoadingOverlay`), a startup splash screen with name, version and loading progress (`RiceSplashScreen`), a theme
 selector (`ThemeSelector`, `ThemeDialog`), font selector (`FontSelector`), info bar (`RiceInfoBar`), empty state (`RiceEmptyState`), skeleton
 placeholders (`RiceSkeleton`), breadcrumb (`RiceBreadcrumb`), segmented control (`RiceSegmentedControl`), tabs with close
 buttons and drag to reorder (`RiceTabView`), an Office like ribbon (`RiceRibbon`), a Ctrl+Shift+P command palette (`RiceCommandPalette`), a property grid
@@ -279,6 +279,24 @@ private void OnMessageSent(object? sender, RiceChatMessageSentEventArgs e) =>
 - `RiceLoadingOverlay`: while `IsActive`, covers its content with a translucent layer, a ring (indeterminate or
   `Value`) and a `Message`, and blocks pointer and keyboard input to it. See the [overlay docs](docs/rice-loading-overlay.md).
 
+### Splash screen
+
+```csharp
+// App.OnFrameworkInitializationCompleted, instead of desktop.MainWindow = new MainWindow():
+RiceSplashScreen.Run(desktop, () => new MainWindow(), async splash =>
+{
+    splash.Report("Reading settings…");          // sliding bar
+    await LoadSettingsAsync();
+    splash.Report("Loading plugins…", 60);       // 60 %
+    await LoadPluginsAsync();
+});
+```
+
+- Shows the app icon, name and version (`RiceOptions.AppInfo`); with a loading task, the current step in small letters
+  over a progress bar at the bottom. `Report` can be called from any thread.
+- Stays at least `MinimumDuration` (1.5 s), then opens the main window and closes; a failed load shows an error dialog
+  and exits. See the [splash screen docs](docs/rice-splash-screen.md).
+
 ### Dialogs
 
 ```csharp
@@ -328,7 +346,7 @@ dotnet run --project tools/KD.Avalonia.Rice.ThemeEditor
 ## Screenshots tool
 
 A development tool (not part of the package): opens the demo window headless (Skia), selects every page of the side
-menu, also shows the toasts, the command palette, the dialogs, the collapsed menu, the loading overlay and the skeleton,
+menu, also shows the toasts, the command palette, the dialogs, the splash screen, the collapsed menu, the loading overlay and the skeleton,
 and saves them light and dark as PNG files, plus the theme gallery. Run it after a visual change and commit the images.
 
 ```sh

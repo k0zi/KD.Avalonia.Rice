@@ -23,6 +23,18 @@
         </WrapPanel>
       </rice:RiceGroupBox>
 
+      <rice:RiceGroupBox Header="Splash screen">
+        <StackPanel Spacing="8">
+          <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                     Text="RiceSplashScreen: the app's name and version while it starts; with a loading task, the current step and a progress bar at the bottom." />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Name="SplashButton" Content="Name and version" />
+            <Button Name="SplashIndeterminateButton" Content="Loading (indeterminate)" />
+            <Button Name="SplashPercentButton" Content="Loading (0–100 %)" />
+          </WrapPanel>
+        </StackPanel>
+      </rice:RiceGroupBox>
+
       <TextBlock Name="ResultText" Foreground="{DynamicResource RiceForegroundMutedBrush}" Text="Result: –" />
     </StackPanel>
   </ScrollViewer>

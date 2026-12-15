@@ -16,6 +16,10 @@ public static class RiceStrings
     public static string Close { get; set; } = "Close";
     public static string Author { get; set; } = "Author";
     public static string Version { get; set; } = "Version";
+    /// <summary>Version line of the splash screen; {0} is the version.</summary>
+    public static string SplashVersion { get; set; } = "Version {0}";
+    /// <summary>Error dialog of the splash screen when loading fails; {0} is the exception's message.</summary>
+    public static string SplashLoadFailed { get; set; } = "The application could not be started.\n\n{0}";
     public static string Ok { get; set; } = "OK";
     public static string Cancel { get; set; } = "Cancel";
     public static string Yes { get; set; } = "Yes";

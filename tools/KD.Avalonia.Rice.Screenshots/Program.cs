@@ -104,8 +104,8 @@ internal static class Program
         return 0;
     }
 
-    // Things that only show up on a click or further down a page: toasts, the command palette, dialogs, the collapsed
-    // menu, the loading overlay and the skeleton. Each gets a fresh window.
+    // Things that only show up on a click or further down a page: toasts, the command palette, dialogs, the splash
+    // screen, the collapsed menu, the loading overlay and the skeleton. Each gets a fresh window.
     private static void CaptureOverlays(string output, string suffix)
     {
         var window = Open("ToastsItem");
@@ -139,6 +139,20 @@ internal static class Program
         Save(dialog, Path.Combine(output, "theme-dialog" + suffix + ".png"));
         dialog.Close();
         window.Close();
+
+        var splash = new RiceSplashScreen
+        {
+            AppInfo = new RiceAppInfo
+            {
+                AppId = "kd-rice-screenshots", Name = "Rice Demo", Version = "26.12.42",
+                IconUri = "avares://KD.Avalonia.Rice.Demo/Assets/icon.png",
+            },
+        };
+        splash.Show();
+        splash.Report("Loading charts…", 40);
+        Settle();
+        Save(splash, Path.Combine(output, "splash-screen" + suffix + ".png"));
+        splash.Close();
 
         window = Open("HomeItem");
         window.FindControl<RiceSideMenu>("SideMenu")!.IsCollapsed = true;
