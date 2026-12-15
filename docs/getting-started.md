@@ -58,12 +58,14 @@
 | `WindowCornerRadius` | `15` | Corner radius of every `RiceWindow`; `new CornerRadius(0)` gives square corners. |
 | `WindowMaterial` | `Gradient` | Background of every `RiceWindow`: [soft accent colors](rice-window.md#gradient-background) behind the content; `RiceWindowMaterial.Solid` gives the plain theme background. |
 | `AnimateWindowBackground` | `false` | Lets the colors of `Gradient` windows drift slowly. |
+| `FontFamily` | Avalonia's default | Font of the whole UI: a system font name (`"Cantarell"`) or a font the app ships (`"avares://MyApp/Assets/Fonts#Nunito"`). Falls back to Avalonia's default when it is not available. See [Font](theme-selector.md#font). |
+| `AllowFontChoice` | `true` | Lets the user replace the font with any installed font (`FontSelector`, `ThemeDialog`). `false` always uses `FontFamily`. |
 
 `RiceAppInfo`:
 
 | Property | Description |
 |----------|-------------|
-| `AppId` (required) | Settings folder name: the theme is saved to `<ApplicationData>/<AppId>/rice.json` (`~/.config/…` on Linux, `%APPDATA%\…` on Windows). |
+| `AppId` (required) | Settings folder name: the theme and font are saved to `<ApplicationData>/<AppId>/rice.json` (`~/.config/…` on Linux, `%APPDATA%\…` on Windows). |
 | `Name` (required) | Window title and about dialog title. |
 | `Author`, `Description` | Shown in the about dialog when set. |
 | `Version` | Defaults to the entry assembly's informational version (without the `+commit` part). |

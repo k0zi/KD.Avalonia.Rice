@@ -121,6 +121,7 @@ public partial class MainWindow : RiceWindow
                 _ when key == ToastsItem => new ToastsPage(),
                 _ when key == FeedbackItem => new FeedbackPage(),
                 _ when key == NavigationItem => new NavigationPage(),
+                _ when key == ActivityBarItem => new ActivityBarPage(),
                 _ when key == RibbonItem => new RibbonPage(),
                 _ when key == PropertyGridItem => new PropertyGridPage(),
                 _ when key == CommandPaletteItem => new CommandPalettePage(),

@@ -33,6 +33,7 @@ public partial class SettingsPage : UserControl
         base.OnAttachedToVisualTree(e);
         ThemeManager.Instance.PropertyChanged += OnThemeChanged;
         UpdateCurrentTheme();
+        FontCard.IsVisible = ThemeManager.Instance.HasFontChoice;
         if (TopLevel.GetTopLevel(this) is RiceWindow window)
         {
             MaterialSwitch.SelectedIndex = (int)window.Material;

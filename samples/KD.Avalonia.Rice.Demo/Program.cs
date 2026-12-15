@@ -28,5 +28,9 @@ internal static class Program
                 };
                 options.SupportedThemes = BuiltInThemes.All;
                 options.DefaultThemeId = BuiltInThemes.Ubuntu.Id;
+                // The UI font: a system font name or one the app ships (AvaloniaResource), e.g.
+                // options.FontFamily = "avares://KD.Avalonia.Rice.Demo/Assets/Fonts#Nunito";
+                // and, to keep users from replacing it:
+                // options.AllowFontChoice = false;
             });
 }

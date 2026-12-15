@@ -10,9 +10,10 @@ Avalonia 12 library: frameless `RiceWindow` with a custom title bar and a soft g
 accent, and Linux distro inspired themes (Ubuntu, Fedora, Manjaro, openSUSE, Nord, Solarized, Dracula, Gruvbox,
 Catppuccin) plus a Windows 11 theme – each with light and dark variants.
 
-Controls that follow the theme: side menu with sub items (`RiceSideMenu`), card (`RiceCard`), group box
+Controls that follow the theme: side menu with sub items (`RiceSideMenu`), a VS Code / JetBrains like icon-only
+activity bar (`RiceActivityBar`), card (`RiceCard`), group box
 (`RiceGroupBox`), chat (`RiceChat`), progress ring and bar (`RiceProgressRing`, `RiceProgressBar`), busy spinner (`RiceSpinner`), loading overlay (`RiceLoadingOverlay`), a theme
-selector (`ThemeSelector`, `ThemeDialog`), info bar (`RiceInfoBar`), empty state (`RiceEmptyState`), skeleton
+selector (`ThemeSelector`, `ThemeDialog`), font selector (`FontSelector`), info bar (`RiceInfoBar`), empty state (`RiceEmptyState`), skeleton
 placeholders (`RiceSkeleton`), breadcrumb (`RiceBreadcrumb`), segmented control (`RiceSegmentedControl`), tabs with close
 buttons and drag to reorder (`RiceTabView`), an Office like ribbon (`RiceRibbon`), a Ctrl+Shift+P command palette (`RiceCommandPalette`), a property grid
 (`RicePropertyGrid`), an activity timeline (`RiceTimeline`), a kanban board with drag and drop (`RiceKanbanBoard`), a light
@@ -124,6 +125,9 @@ AppBuilder.Configure<App>()
 
 - **Light/Dark** follows the system on startup; the title bar button switches it for the session only (not saved).
 - **Theme** (`ThemeManager.Instance.CurrentTheme`) is saved to `~/.config/<AppId>/rice.json` when the app supports more than one theme.
+- **Font**: `RiceOptions.FontFamily` sets the font of the whole UI (a system font or one the app ships; Avalonia's
+  default when it is not available). Users can replace it with any installed font in the `ThemeDialog` or a
+  `FontSelector` (saved like the theme), unless `RiceOptions.AllowFontChoice = false`. See [Font](docs/theme-selector.md#font).
 - Window corners are rounded (15 px) by default: set `RiceOptions.WindowCornerRadius` for every window
   (`new CornerRadius(0)` = square), or `CornerRadius` on a single `RiceWindow`. Corners are square when maximized
   and when the platform cannot draw transparent windows (e.g. X11 without a compositor).

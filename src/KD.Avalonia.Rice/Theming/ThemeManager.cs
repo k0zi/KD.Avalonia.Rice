@@ -10,9 +10,10 @@ using KD.Avalonia.Rice.Options;
 namespace KD.Avalonia.Rice.Theming;
 
 /// <summary>
-/// Owns the active <see cref="RiceTheme"/> and the light/dark variant of the application.
-/// The theme choice is persisted when the app supports more than one theme;
-/// the light/dark choice always starts from the system default and is never persisted.
+/// Owns the active <see cref="RiceTheme"/>, the light/dark variant and the user interface font of the application.
+/// The theme choice is persisted when the app supports more than one theme, the font choice when
+/// <see cref="RiceOptions.AllowFontChoice"/> is set; the light/dark choice always starts from the system default and
+/// is never persisted.
 /// </summary>
 public sealed class ThemeManager : INotifyPropertyChanged
 {
@@ -29,8 +30,17 @@ public sealed class ThemeManager : INotifyPropertyChanged
     // as in headless tests) gets its own brushes and palettes. Keyed weakly by its brushes dictionary, so an
     // attachment lives exactly as long as the styles that merged it.
     private readonly ConditionalWeakTable<ResourceDictionary, Attachment> _attachments = new();
+    // Fluent's (and RiceWindow's) font resource: windows take their font from it, and every control inherits it.
+    internal const string FontResourceKey = "ContentControlThemeFontFamily";
+
     private ThemeSettingsStore? _store;
+    private ThemeSettings _settings = new();
     private RiceTheme _currentTheme;
+    private string? _selectedFontName;
+    private FontFamily? _resolvedFont;
+    private bool _isFontResolved;
+    private IReadOnlyList<string>? _systemFontNames;
+    private FontFamily? _fluentFont;
 
     public static ThemeManager Instance { get; } = new();
 
@@ -53,17 +63,59 @@ public sealed class ThemeManager : INotifyPropertyChanged
 
     public bool IsDark => Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
 
-    /// <summary>Applies the given options and restores the saved theme. Called by <c>UseRice</c>.</summary>
-    public void Configure(RiceOptions options)
+    /// <summary>True when the user can replace the font (<see cref="RiceOptions.AllowFontChoice"/>).</summary>
+    public bool HasFontChoice => Options.AllowFontChoice;
+
+    /// <summary>The font family the user chose, or null for the app's default font.</summary>
+    public string? SelectedFontName => _selectedFontName;
+
+    /// <summary>
+    /// The font of the user interface: the user's choice, else <see cref="RiceOptions.FontFamily"/>, else
+    /// Avalonia's default font, whichever is available first.
+    /// </summary>
+    public FontFamily CurrentFontFamily => ResolvedFont ?? AvaloniaDefaultFont;
+
+    /// <summary>The font used when the user has not chosen one: <see cref="RiceOptions.FontFamily"/> if available, else Avalonia's default.</summary>
+    public FontFamily DefaultFontFamily
+    {
+        get
+        {
+            try
+            {
+                return ResolveFont(null) ?? AvaloniaDefaultFont;
+            }
+            catch (InvalidOperationException)
+            {
+                return AvaloniaDefaultFont;
+            }
+        }
+    }
+
+    // Fluent's own font (e.g. Inter with WithInterFont), which applies when Rice does not override it.
+    private FontFamily AvaloniaDefaultFont => _fluentFont ?? FontFamily.Default;
+
+    /// <summary>Names of the installed font families, sorted; empty when the platform offers none.</summary>
+    public IReadOnlyList<string> SystemFontNames => _systemFontNames ??= LoadSystemFontNames() ?? [];
+
+    /// <summary>Tells whether a font family is available. Replaceable by tests, which have no font manager.</summary>
+    internal Func<string, bool> IsFontAvailable { get; set; } = CheckFontAvailable;
+
+    /// <summary>Applies the given options and restores the saved theme and font. Called by <c>UseRice</c>.</summary>
+    public void Configure(RiceOptions options) => Configure(options, ThemeSettingsStore.ForApp(options.AppInfo.AppId));
+
+    internal void Configure(RiceOptions options, ThemeSettingsStore store)
     {
         if (options.SupportedThemes.Count == 0)
             throw new ArgumentException("At least one supported theme is required.", nameof(options));
 
         Options = options;
-        _store = new ThemeSettingsStore(options.AppInfo.AppId);
+        _store = store;
+        _settings = store.Load();
 
-        var savedId = HasThemeChoice ? _store.LoadThemeId() : null;
+        var savedId = HasThemeChoice ? _settings.ThemeId : null;
         _currentTheme = Find(savedId) ?? Find(options.DefaultThemeId) ?? SupportedThemes[0];
+        _selectedFontName = HasFontChoice ? Normalize(_settings.FontFamily) : null;
+        InvalidateFont();
         Apply();
         OnPropertyChanged(null);
     }
@@ -81,8 +133,29 @@ public sealed class ThemeManager : INotifyPropertyChanged
         _currentTheme = theme;
         Apply();
         if (HasThemeChoice)
-            _store?.SaveThemeId(theme.Id);
+            Save(_settings with { ThemeId = theme.Id });
         OnPropertyChanged(nameof(CurrentTheme));
+    }
+
+    /// <summary>
+    /// Replaces the font of the whole user interface with an installed font family and saves the choice;
+    /// null (or a font that is not available) goes back to the app's default font.
+    /// </summary>
+    public void SetFont(string? fontFamilyName)
+    {
+        if (!HasFontChoice)
+            throw new InvalidOperationException("The app does not allow choosing the font (RiceOptions.AllowFontChoice).");
+
+        var name = Normalize(fontFamilyName);
+        if (string.Equals(name, _selectedFontName, StringComparison.Ordinal))
+            return;
+
+        _selectedFontName = name;
+        InvalidateFont();
+        Apply();
+        Save(_settings with { FontFamily = name });
+        OnPropertyChanged(nameof(SelectedFontName));
+        OnPropertyChanged(nameof(CurrentFontFamily));
     }
 
     /// <summary>Switches between light and dark for this session only.</summary>
@@ -97,12 +170,93 @@ public sealed class ThemeManager : INotifyPropertyChanged
     /// <summary>Hooks new brushes and Fluent palettes, filled with the current theme, into <see cref="RiceStyles"/>.</summary>
     internal void Attach(IResourceDictionary resources, FluentTheme fluent)
     {
+        // The system font collection adds every family name it is asked for, found or not, to its list. Read the
+        // list now, at startup, before the font lookups of the first layout.
+        _systemFontNames ??= LoadSystemFontNames();
+        if (fluent.TryGetResource(FontResourceKey, null, out var fluentFont) && fluentFont is FontFamily family)
+            _fluentFont = family;
         var attachment = new Attachment();
         ApplyTo(attachment);
         resources.MergedDictionaries.Add(attachment.Brushes);
         fluent.Palettes[ThemeVariant.Light] = attachment.LightPalette;
         fluent.Palettes[ThemeVariant.Dark] = attachment.DarkPalette;
         _attachments.Add(attachment.Brushes, attachment);
+    }
+
+    private void Save(ThemeSettings settings)
+    {
+        _settings = settings;
+        _store?.Save(settings);
+    }
+
+    private static string? Normalize(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+
+    private FontFamily? ResolvedFont
+    {
+        get
+        {
+            if (_isFontResolved)
+                return _resolvedFont;
+            try
+            {
+                _resolvedFont = ResolveFont(_selectedFontName);
+                _isFontResolved = true;
+            }
+            catch (InvalidOperationException)
+            {
+                // No font manager yet (before the platform is set up): use the default for now, resolve later.
+                return null;
+            }
+            return _resolvedFont;
+        }
+    }
+
+    // The user's choice if available, else the app's default font if available, else null (Avalonia's default).
+    private FontFamily? ResolveFont(string? selected)
+    {
+        foreach (var name in new[] { selected, Normalize(Options.FontFamily) })
+        {
+            if (name is not null && IsFontAvailable(name))
+                return new FontFamily(name);
+        }
+        return null;
+    }
+
+    private void InvalidateFont()
+    {
+        _resolvedFont = null;
+        _isFontResolved = false;
+    }
+
+    // A family counts as available when the font manager finds a typeface of that very family: font managers
+    // (fontconfig) substitute another font for a missing one, so the family name of the match is compared. (The
+    // SystemFonts list is no proof: the system font collection adds the names it was asked for, found or not.)
+    // Throws InvalidOperationException when there is no font manager.
+    private static bool CheckFontAvailable(string name)
+    {
+        var family = new FontFamily(name);
+        return FontManager.Current.TryGetGlyphTypeface(new Typeface(family), out var typeface)
+               && (string.Equals(typeface.FamilyName, family.Name, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(typeface.TypographicFamilyName, family.Name, StringComparison.OrdinalIgnoreCase)
+                   || typeface.FamilyNames.Values.Any(n => string.Equals(n, family.Name, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // Null when there is no font manager yet.
+    private static IReadOnlyList<string>? LoadSystemFontNames()
+    {
+        try
+        {
+            return FontManager.Current.SystemFonts
+                .Select(f => f.Name)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private RiceTheme? Find(string? id) =>
@@ -117,6 +271,10 @@ public sealed class ThemeManager : INotifyPropertyChanged
     private void ApplyTo(Attachment attachment)
     {
         attachment.Brushes["RiceWindowCornerRadius"] = Options.WindowCornerRadius;
+        if (ResolvedFont is { } font)
+            attachment.Brushes[FontResourceKey] = font;
+        else
+            attachment.Brushes.Remove(FontResourceKey);
         ApplyBrushes((ResourceDictionary)attachment.Brushes.ThemeDictionaries[ThemeVariant.Light], _currentTheme.Light);
         ApplyBrushes((ResourceDictionary)attachment.Brushes.ThemeDictionaries[ThemeVariant.Dark], _currentTheme.Dark);
         ApplyFluentPalette(attachment.LightPalette, _currentTheme.Light, isDark: false);

@@ -1,0 +1,141 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls">
+  <ControlTheme x:Key="{x:Type rice:RiceActivityBar}" TargetType="rice:RiceActivityBar">
+    <Setter Property="Background" Value="{DynamicResource RiceTitleBarBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource RiceTitleBarForegroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Width" Value="48" />
+    <Setter Property="Padding" Value="0,6" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <DockPanel>
+            <ContentPresenter Name="PART_HeaderPresenter" DockPanel.Dock="Top" Margin="0,0,0,6"
+                              HorizontalAlignment="Center"
+                              Content="{TemplateBinding Header}"
+                              ContentTemplate="{TemplateBinding HeaderTemplate}"
+                              IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ContentPresenter Name="PART_FooterPresenter" DockPanel.Dock="Bottom" Margin="0,6,0,0"
+                              Content="{TemplateBinding Footer}"
+                              ContentTemplate="{TemplateBinding FooterTemplate}"
+                              IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ScrollViewer Name="PART_ScrollViewer"
+                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+              <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:right">
+      <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type rice:RiceActivityBarItem}" TargetType="rice:RiceActivityBarItem">
+    <Setter Property="Foreground" Value="{DynamicResource RiceTitleBarForegroundBrush}" />
+    <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemBackgroundBrush}" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="ToolTip.Placement" Value="Right" />
+    <Setter Property="ToolTip.HorizontalOffset" Value="4" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Border Name="PART_Indicator" Width="3" Height="20" CornerRadius="2"
+                  HorizontalAlignment="Left" VerticalAlignment="Center"
+                  Background="{DynamicResource RiceAccentBrush}" IsVisible="False" />
+          <Border Name="PART_Background" Width="38" Height="38"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}">
+            <Border.Transitions>
+              <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.1" />
+              </Transitions>
+            </Border.Transitions>
+            <Panel>
+              <rice:RiceIconPresenter Name="PART_IconPresenter" Width="22" Height="22" Opacity="0.7"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Icon}">
+                <rice:RiceIconPresenter.Transitions>
+                  <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.1" />
+                  </Transitions>
+                </rice:RiceIconPresenter.Transitions>
+              </rice:RiceIconPresenter>
+              <Border Name="PART_Badge" IsVisible="False"
+                      HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,1,3"
+                      MinWidth="15" Height="15" Padding="3,0" CornerRadius="8"
+                      Background="{DynamicResource RiceAccentBrush}"
+                      BorderBrush="{DynamicResource RiceTitleBarBackgroundBrush}" BorderThickness="1.5">
+                <TextBlock Text="{TemplateBinding BadgeText}" FontSize="9" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{DynamicResource RiceAccentForegroundBrush}" />
+              </Border>
+            </Panel>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:right /template/ Border#PART_Indicator">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="^:pointerover">
+      <Style Selector="^ /template/ Border#PART_Background">
+        <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemHoverBrush}" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_IconPresenter">
+        <Setter Property="Opacity" Value="1" />
+      </Style>
+    </Style>
+    <Style Selector="^:pressed /template/ Border#PART_Background">
+      <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemPressedBrush}" />
+    </Style>
+    <Style Selector="^:selected">
+      <Style Selector="^ /template/ Border#PART_Background">
+        <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemSelectedBrush}" />
+      </Style>
+      <Style Selector="^:pointerover /template/ Border#PART_Background">
+        <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemSelectedHoverBrush}" />
+      </Style>
+      <Style Selector="^ /template/ Border#PART_Indicator">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_IconPresenter">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource RiceAccentBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="^:focus-visible /template/ Border#PART_Background">
+      <Setter Property="BorderBrush" Value="{DynamicResource RiceAccentBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="^:badge /template/ Border#PART_Badge">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:dot /template/ Border#PART_Badge">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="MinWidth" Value="10" />
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,6,7" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

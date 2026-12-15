@@ -1,6 +1,8 @@
+using KD.Avalonia.Rice.Theming;
+
 namespace KD.Avalonia.Rice.Controls;
 
-/// <summary>Modal dialog with a <see cref="ThemeSelector"/>; the title bar's theme settings button opens it.</summary>
+/// <summary>Modal dialog with a <see cref="ThemeSelector"/> and, when the app allows it, a <see cref="FontSelector"/>; the title bar's theme settings button opens it.</summary>
 public partial class ThemeDialog : RiceWindow
 {
     public ThemeDialog()
@@ -8,6 +10,8 @@ public partial class ThemeDialog : RiceWindow
         InitializeComponent();
         Title = RiceStrings.Theme;
         CloseButton.Content = RiceStrings.Close;
+        FontLabel.Text = RiceStrings.Font;
+        FontPanel.IsVisible = ThemeManager.Instance.HasFontChoice;
         CloseButton.Click += (_, _) => Close();
     }
 }

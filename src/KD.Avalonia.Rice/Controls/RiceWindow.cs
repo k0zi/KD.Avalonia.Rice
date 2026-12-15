@@ -166,7 +166,10 @@ public class RiceWindow : Window
         set => SetValue(CommandPaletteGestureProperty, value);
     }
 
-    /// <summary>Lists the items of the window's <see cref="RiceSideMenu"/> in the command palette too. Default true.</summary>
+    /// <summary>
+    /// Lists the items of the window's <see cref="RiceSideMenu"/>s and <see cref="RiceActivityBar"/>s in the command
+    /// palette too. Default true.
+    /// </summary>
     public bool IncludeNavigationCommands
     {
         get => GetValue(IncludeNavigationCommandsProperty);
@@ -221,7 +224,12 @@ public class RiceWindow : Window
     }
 
     private IEnumerable<RiceCommandItem> GetNavigationCommands() => IncludeNavigationCommands
-        ? this.GetVisualDescendants().OfType<RiceSideMenu>().SelectMany(menu => menu.GetNavigationCommands())
+        ? this.GetVisualDescendants().SelectMany(control => control switch
+        {
+            RiceSideMenu menu => menu.GetNavigationCommands(),
+            RiceActivityBar bar => bar.GetNavigationCommands(),
+            _ => [],
+        })
         : [];
 
     private void OnShortcutKeyDown(object? sender, KeyEventArgs e)

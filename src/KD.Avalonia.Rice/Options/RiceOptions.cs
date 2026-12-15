@@ -31,4 +31,17 @@ public sealed class RiceOptions
     /// A single window can override it with its <c>IsBackgroundAnimated</c> property.
     /// </summary>
     public bool AnimateWindowBackground { get; set; }
+
+    /// <summary>
+    /// Default font of the whole user interface: a system font family name (e.g. <c>"Cantarell"</c>) or a font the
+    /// app ships (e.g. <c>"avares://MyApp/Assets/Fonts#Nunito"</c> or <c>"fonts:MyApp#Nunito"</c>). Null, or a font
+    /// that is not available, means Avalonia's default font. Controls with their own font (code editor) keep it.
+    /// </summary>
+    public string? FontFamily { get; set; }
+
+    /// <summary>
+    /// Lets the user replace the font with any installed system font (<c>FontSelector</c>, <c>ThemeDialog</c>).
+    /// Defaults to true. When false the saved choice is ignored and <see cref="FontFamily"/> is always used.
+    /// </summary>
+    public bool AllowFontChoice { get; set; } = true;
 }

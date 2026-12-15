@@ -73,4 +73,21 @@ public class WorkspaceControlTests
         Assert.Contains("\"isCollapsed\": true", json);
         Assert.Equal(state.Panes, back.Panes);
     }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(false, null)]
+    [InlineData(true, "")]
+    [InlineData(0, null)]
+    [InlineData(7, "7")]
+    [InlineData(99, "99")]
+    [InlineData(100, "99+")]
+    [InlineData("True", "")]
+    [InlineData("false", null)]
+    [InlineData("128", "99+")]
+    [InlineData("0", null)]
+    [InlineData("", "")]
+    [InlineData("new", "new")]
+    public void Activity_bar_badge_shows_counts_dots_and_text(object? badge, string? expected) =>
+        Assert.Equal(expected, RiceActivityBarItem.FormatBadge(badge));
 }

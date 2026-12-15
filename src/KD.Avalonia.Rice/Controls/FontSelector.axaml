@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:KD.Avalonia.Rice.Controls"
+             x:Class="KD.Avalonia.Rice.Controls.FontSelector">
+  <ComboBox Name="FontList" HorizontalAlignment="Stretch" MaxDropDownHeight="360">
+    <ComboBox.ItemsPanel>
+      <ItemsPanelTemplate>
+        <VirtualizingStackPanel />
+      </ItemsPanelTemplate>
+    </ComboBox.ItemsPanel>
+    <ComboBox.ItemTemplate>
+      <DataTemplate x:DataType="controls:FontChoice">
+        <TextBlock Text="{Binding Label}" FontFamily="{Binding Preview}" TextTrimming="CharacterEllipsis" />
+      </DataTemplate>
+    </ComboBox.ItemTemplate>
+  </ComboBox>
+</UserControl>

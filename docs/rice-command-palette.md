@@ -17,7 +17,7 @@ Enter runs the selected command, Escape closes. Recently used commands come firs
 ## In a RiceWindow
 
 A `RiceWindow` opens the palette with **Ctrl+Shift+P**. It lists the window's `Commands` and – with
-`IncludeNavigationCommands` (default) – every item of its `RiceSideMenu` under "Go to", so the pages are reachable from
+`IncludeNavigationCommands` (default) – every item of its `RiceSideMenu` and `RiceActivityBar`s under "Go to", so the pages are reachable from
 the keyboard without any extra code.
 
 ```csharp

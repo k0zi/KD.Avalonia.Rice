@@ -8,6 +8,7 @@ themes that every control relies on.
 | [Getting started](getting-started.md) | `UseRice`, `RiceStyles`, options, themes, brushes, localization |
 | [RiceWindow](rice-window.md) | Frameless window with the custom title bar and gradient background, `AboutDialog` |
 | [RiceSideMenu](rice-side-menu.md) | Navigation menu with icons, sub items, header, footer and collapse button |
+| [RiceActivityBar](rice-activity-bar.md) | Icon-only strip on the side (VS Code / JetBrains style) with badges and footer buttons |
 | [RiceCard](rice-card.md) | Raised surface with header, actions, footer and shadow |
 | [RiceGroupBox](rice-group-box.md) | Frame with the title on the top line |
 | [RiceChat](rice-chat.md) | Chat view with bubbles or IRC like log and an input box |
@@ -32,7 +33,7 @@ themes that every control relies on.
 | [RiceDockLayout](rice-dock-layout.md) | Visual Studio like docking: tab groups dragged to new places, floating windows, auto hide, close / show; saves the layout |
 | [RiceScheduler](rice-scheduler.md) | Calendar with month, week and day views; events dragged and resized with the mouse |
 | [RiceDiffView](rice-diff.md) | Difference of two texts side by side or inline, with the changed words marked |
-| [ThemeSelector and ThemeDialog](theme-selector.md) | Theme picker with color previews, embedded or as a dialog |
+| [ThemeSelector and ThemeDialog](theme-selector.md) | Theme picker with color previews, embedded or as a dialog; app-wide font (`FontSelector`) |
 | [UML diagrams](rice-uml.md) | `UmlDiagramView`: all 14 UML diagram types, read from and written to PlantUML (`.puml`) |
 | [Markdown and Mermaid](rice-markdown.md) | `MarkdownView`: CommonMark + GFM with colored code and diagrams; `MermaidView` for Mermaid diagrams |
 | [Charts](rice-charts.md) | 23 chart controls (column, bar, line, pie, gantt, gauge, …) from a typed model, also as Markdown `chart` blocks |

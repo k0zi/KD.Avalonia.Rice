@@ -25,7 +25,8 @@ nothing to choose, so show the selector only when `ThemeManager.Instance.HasThem
 
 ## ThemeDialog
 
-A modal `RiceWindow` containing a `ThemeSelector` and a close button. The title bar's gear button
+A modal `RiceWindow` containing a `ThemeSelector`, a [`FontSelector`](#font) (unless the app does not allow choosing
+the font) and a close button. The title bar's gear button
 (`ShowThemeSettingsButton="True"` on the `RiceWindow`) opens it; from code:
 
 ```csharp
@@ -46,4 +47,67 @@ themes.ToggleVariant();                   // light <-> dark, for this session
 themes.PropertyChanged += (_, e) => { };  // CurrentTheme / IsDark changes
 ```
 
-Texts: `RiceStrings.Theme` (dialog title), `RiceStrings.Close`.
+Texts: `RiceStrings.Theme` (dialog title), `RiceStrings.Font` (font label), `RiceStrings.Close`.
+
+## Font
+
+The font of the whole user interface: every window takes it, every control inherits it. Controls with their own font,
+like the code editor's monospace font, keep theirs.
+
+### App default
+
+`RiceOptions.FontFamily` is the app's font: the name of a system font, or a font the app ships. When it is null, or
+the font is not available (a system font that is not installed), Avalonia's default font is used (`FontFamily.Default`,
+e.g. Inter with `WithInterFont()`).
+
+```csharp
+.UseRice(options =>
+{
+    options.FontFamily = "Cantarell";   // used where installed, elsewhere Avalonia's default
+});
+```
+
+A font the app ships: add the font files as `AvaloniaResource` and name the family after `#`:
+
+```xml
+<ItemGroup>
+  <AvaloniaResource Include="Assets\Fonts\**" />
+</ItemGroup>
+```
+
+```csharp
+.UseRice(options =>
+{
+    options.FontFamily = "avares://MyApp/Assets/Fonts#Nunito";
+    options.AllowFontChoice = false;    // the app's font only: no font setting for the user
+});
+```
+
+A font collection registered with `ConfigureFonts` (`"fonts:MyApp#Nunito"`) works too.
+
+### User choice
+
+Unless `RiceOptions.AllowFontChoice` is `false`, the user can replace the font with any installed font family. The
+choice is saved to `rice.json` next to the theme, and if that font is uninstalled later the app's default comes back.
+
+`FontSelector` is a drop-down of the installed font families, each shown in its own font, headed by
+"Default (‹the app's font›)". It is part of the `ThemeDialog`; embed it in your own settings view as well:
+
+```xml
+<rice:FontSelector />
+```
+
+It hides itself when the app does not allow choosing the font (`ThemeManager.Instance.HasFontChoice` is `false`).
+
+From code:
+
+```csharp
+var themes = ThemeManager.Instance;
+themes.SetFont("Noto Sans");      // saved; null goes back to the app's default
+themes.SelectedFontName;          // the user's choice, null = default
+themes.CurrentFontFamily;         // the font in use
+themes.SystemFontNames;           // installed font families, sorted
+```
+
+`PropertyChanged` reports `SelectedFontName` and `CurrentFontFamily` changes. Text: `RiceStrings.DefaultFont`
+(`"Default ({0})"`, `{0}` is the app's font).

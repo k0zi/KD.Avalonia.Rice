@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using KD.Avalonia.Rice.Options;
 using KD.Avalonia.Rice.Theming;
 
 namespace KD.Avalonia.Rice.Tests;
@@ -100,5 +101,124 @@ public class ThemeManagerTests
         var blob = (Color)colors["RiceGradient2Color"]!;
         Assert.Equal((Colors.Teal.R, Colors.Teal.G, Colors.Teal.B), (blob.R, blob.G, blob.B));
         Assert.InRange(blob.A, (byte)1, (byte)0xFE);
+    }
+
+    // Fonts: the tests have no font manager, so availability comes from a list, and settings go to a temp file.
+
+    private static ResourceDictionary RiceResources(ResourceDictionary resources) => (ResourceDictionary)resources.MergedDictionaries.Single();
+
+    private static void WithFonts(string[] available, Action<string> test)
+    {
+        var manager = ThemeManager.Instance;
+        var (options, theme, isAvailable) = (manager.Options, manager.CurrentTheme, manager.IsFontAvailable);
+        var dir = Directory.CreateTempSubdirectory("rice-tests-");
+        try
+        {
+            manager.IsFontAvailable = name => available.Contains(name, StringComparer.OrdinalIgnoreCase);
+            test(Path.Combine(dir.FullName, "rice.json"));
+        }
+        finally
+        {
+            manager.IsFontAvailable = isAvailable;
+            manager.Configure(options, new ThemeSettingsStore(Path.Combine(dir.FullName, "restore.json")));
+            manager.SetTheme(theme);
+            dir.Delete(recursive: true);
+        }
+    }
+
+    private static void Configure(string path, string? appFont, bool allowChoice = true) =>
+        ThemeManager.Instance.Configure(new RiceOptions { FontFamily = appFont, AllowFontChoice = allowChoice }, new ThemeSettingsStore(path));
+
+    [Theory]
+    [InlineData(new[] { "User Font", "App Font" }, "User Font")]
+    [InlineData(new[] { "App Font" }, "App Font")]
+    [InlineData(new string[0], null)]
+    public void FontIsTheSavedOneThenTheAppDefaultThenAvalonias(string[] available, string? expected) => WithFonts(available, path =>
+    {
+        new ThemeSettingsStore(path).Save(new ThemeSettings(FontFamily: "User Font"));
+        Configure(path, "App Font");
+        var resources = new ResourceDictionary();
+        var fluent = new FluentTheme();
+        ThemeManager.Instance.Attach(resources, fluent);
+
+        Assert.Equal("User Font", ThemeManager.Instance.SelectedFontName);
+        if (expected is null)
+        {
+            // Not overridden: Fluent's own font applies.
+            Assert.False(RiceResources(resources).ContainsKey(ThemeManager.FontResourceKey));
+            Assert.True(fluent.TryGetResource(ThemeManager.FontResourceKey, null, out var fluentFont));
+            Assert.Equal(fluentFont, ThemeManager.Instance.CurrentFontFamily);
+        }
+        else
+        {
+            Assert.Equal(expected, ((FontFamily)RiceResources(resources)[ThemeManager.FontResourceKey]!).Name);
+            Assert.Equal(expected, ThemeManager.Instance.CurrentFontFamily.Name);
+        }
+    });
+
+    [Fact]
+    public void ALockedFontIgnoresTheSavedChoice() => WithFonts(["User Font", "Brand"], path =>
+    {
+        new ThemeSettingsStore(path).Save(new ThemeSettings(FontFamily: "User Font"));
+        Configure(path, "Brand", allowChoice: false);
+        var resources = new ResourceDictionary();
+        ThemeManager.Instance.Attach(resources, new FluentTheme());
+
+        Assert.False(ThemeManager.Instance.HasFontChoice);
+        Assert.Null(ThemeManager.Instance.SelectedFontName);
+        Assert.Equal("Brand", ((FontFamily)RiceResources(resources)[ThemeManager.FontResourceKey]!).Name);
+        Assert.Throws<InvalidOperationException>(() => ThemeManager.Instance.SetFont("User Font"));
+    });
+
+    [Fact]
+    public void SetFontReachesEveryAttachmentAndIsSaved() => WithFonts(["Picked"], path =>
+    {
+        Configure(path, appFont: null);
+        var first = new ResourceDictionary();
+        var second = new ResourceDictionary();
+        ThemeManager.Instance.Attach(first, new FluentTheme());
+        ThemeManager.Instance.Attach(second, new FluentTheme());
+        var changed = new List<string?>();
+        void OnChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e) => changed.Add(e.PropertyName);
+        ThemeManager.Instance.PropertyChanged += OnChanged;
+        try
+        {
+            ThemeManager.Instance.SetFont("Picked");
+
+            foreach (var resources in new[] { first, second })
+                Assert.Equal("Picked", ((FontFamily)RiceResources(resources)[ThemeManager.FontResourceKey]!).Name);
+            Assert.Contains(nameof(ThemeManager.CurrentFontFamily), changed);
+            Assert.Equal("Picked", new ThemeSettingsStore(path).Load().FontFamily);
+
+            // Saving the theme keeps the font, and back to the default font removes the resource again.
+            var other = ThemeManager.Instance.SupportedThemes.First(t => t != ThemeManager.Instance.CurrentTheme);
+            ThemeManager.Instance.SetTheme(other);
+            Assert.Equal(new ThemeSettings(other.Id, "Picked"), new ThemeSettingsStore(path).Load());
+
+            ThemeManager.Instance.SetFont(null);
+            Assert.False(RiceResources(first).ContainsKey(ThemeManager.FontResourceKey));
+            Assert.Equal(new ThemeSettings(other.Id, null), new ThemeSettingsStore(path).Load());
+        }
+        finally
+        {
+            ThemeManager.Instance.PropertyChanged -= OnChanged;
+        }
+    });
+
+    [Fact]
+    public void SettingsFilesWithOnlyAThemeStillLoad()
+    {
+        var dir = Directory.CreateTempSubdirectory("rice-tests-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "rice.json");
+            File.WriteAllText(path, """{ "themeId": "nord" }""");
+            Assert.Equal(new ThemeSettings("nord"), new ThemeSettingsStore(path).Load());
+            Assert.Equal(new ThemeSettings(), new ThemeSettingsStore(Path.Combine(dir.FullName, "missing.json")).Load());
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
     }
 }

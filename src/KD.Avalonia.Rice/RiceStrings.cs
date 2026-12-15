@@ -6,6 +6,9 @@ public static class RiceStrings
     public static string ToggleTheme { get; set; } = "Light / Dark";
     public static string ThemeSettings { get; set; } = "Theme settings";
     public static string Theme { get; set; } = "Theme";
+    public static string Font { get; set; } = "Font";
+    /// <summary>The font selector's first item, the app's default font; {0} is its family name.</summary>
+    public static string DefaultFont { get; set; } = "Default ({0})";
     public static string About { get; set; } = "About";
     public static string Minimize { get; set; } = "Minimize";
     public static string Maximize { get; set; } = "Maximize";

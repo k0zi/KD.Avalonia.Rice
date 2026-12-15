@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls;assembly=KD.Avalonia.Rice"
+             xmlns:icons="clr-namespace:Material.Icons;assembly=Material.Icons"
+             x:Class="KD.Avalonia.Rice.Demo.ActivityBarPage">
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,16">
+      <TextBlock FontSize="24" FontWeight="SemiBold" Text="Activity bar" />
+      <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                 Text="RiceActivityBar: icon buttons on the side, like in VS Code or JetBrains IDEs. Every icon opens a view, a click on the open one closes it. Hover an icon for its name; the footer icons work as buttons." />
+    </StackPanel>
+
+    <!-- An IDE like window: a bar on both sides, each with its own panel. -->
+    <Border BorderBrush="{DynamicResource RiceBorderBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+      <DockPanel>
+        <rice:RiceActivityBar Name="LeftBar" DockPanel.Dock="Left" SelectionMode="Single,Toggle">
+          <rice:RiceActivityBarItem Icon="{x:Static icons:MaterialIconKind.FileMultipleOutline}" Header="Explorer" IsSelected="True" />
+          <rice:RiceActivityBarItem Icon="{x:Static icons:MaterialIconKind.Magnify}" Header="Search" />
+          <rice:RiceActivityBarItem Name="SourceControlItem" Icon="{x:Static icons:MaterialIconKind.SourceBranch}"
+                                    Header="Source control" Badge="3" />
+          <rice:RiceActivityBarItem Icon="{x:Static icons:MaterialIconKind.PlayCircleOutline}" Header="Run and debug" />
+          <rice:RiceActivityBarItem Icon="{x:Static icons:MaterialIconKind.PuzzleOutline}" Header="Extensions" Badge="True" />
+          <rice:RiceActivityBar.Footer>
+            <StackPanel>
+              <rice:RiceActivityBarItem Icon="{x:Static icons:MaterialIconKind.AccountCircleOutline}" Header="Account"
+                                        Click="OnAccountClicked" />
+              <rice:RiceActivityBarItem Icon="{x:Static icons:MaterialIconKind.CogOutline}" Header="Manage"
+                                        Click="OnManageClicked" />
+            </StackPanel>
+          </rice:RiceActivityBar.Footer>
+        </rice:RiceActivityBar>
+
+        <rice:RiceActivityBar Name="RightBar" DockPanel.Dock="Right" Side="Right" SelectionMode="Single,Toggle">
+          <rice:RiceActivityBarItem Name="NotificationsItem" Icon="{x:Static icons:MaterialIconKind.BellOutline}"
+                                    Header="Notifications" Badge="128" />
+          <rice:RiceActivityBarItem Icon="{x:Static icons:MaterialIconKind.DatabaseOutline}" Header="Database" />
+        </rice:RiceActivityBar>
+
+        <Border Name="LeftPanel" DockPanel.Dock="Left" Width="220" Padding="12"
+                Background="{DynamicResource RiceSurfaceBrush}"
+                BorderBrush="{DynamicResource RiceBorderBrush}" BorderThickness="0,0,1,0">
+          <StackPanel Spacing="8">
+            <TextBlock Name="LeftPanelTitle" FontSize="11" FontWeight="SemiBold"
+                       Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+            <TextBlock Name="LeftPanelText" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <Border Name="RightPanel" DockPanel.Dock="Right" Width="200" Padding="12" IsVisible="False"
+                Background="{DynamicResource RiceSurfaceBrush}"
+                BorderBrush="{DynamicResource RiceBorderBrush}" BorderThickness="1,0,0,0">
+          <StackPanel Spacing="8">
+            <TextBlock Name="RightPanelTitle" FontSize="11" FontWeight="SemiBold"
+                       Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+            <TextBlock Name="RightPanelText" TextWrapping="Wrap" />
+            <Button Name="ClearBadgeButton" Content="Mark all as read" />
+          </StackPanel>
+        </Border>
+
+        <rice:RiceEmptyState Icon="{x:Static icons:MaterialIconKind.CodeBraces}" Title="Editor"
+                             Description="The main area stays; the bars open and close the panels next to it." />
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>
