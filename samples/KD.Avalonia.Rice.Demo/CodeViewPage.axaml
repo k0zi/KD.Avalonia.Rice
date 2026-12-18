@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls;assembly=KD.Avalonia.Rice"
+             xmlns:code="clr-namespace:KD.Avalonia.Rice.Controls.Code;assembly=KD.Avalonia.Rice"
+             x:Class="KD.Avalonia.Rice.Demo.CodeViewPage">
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,16">
+      <TextBlock FontSize="24" FontWeight="SemiBold" Text="Code view" />
+      <TextBlock TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left"
+                 Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                 Text="RiceCodeView: read only code with syntax colors, line numbers, selection and copy. A CodeDecorator colors it – the built in one of the language, or one of your own – and marks ranges: search hits, squiggles with a tool tip, struck through and faded code. The editor, the diff view and the Markdown code blocks take the same decorators." />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <rice:RiceSegmentedControl Name="SampleSwitch" SelectedIndex="0">
+          <rice:RiceSegmentedItem Content="C# with marks" Tag="cs" />
+          <rice:RiceSegmentedItem Content="Log (own decorator)" Tag="log" />
+          <rice:RiceSegmentedItem Content="JSON" Tag="json" />
+        </rice:RiceSegmentedControl>
+        <CheckBox Name="LineNumbersCheck" Content="Line numbers" IsChecked="True" />
+        <CheckBox Name="WrapCheck" Content="Wrap lines" />
+      </StackPanel>
+    </StackPanel>
+    <TextBlock Name="Info" DockPanel.Dock="Bottom" Margin="0,8,0,0" FontSize="12"
+               Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+    <code:RiceCodeView Name="View" ShowLineNumbers="{Binding #LineNumbersCheck.IsChecked}" />
+  </DockPanel>
+</UserControl>

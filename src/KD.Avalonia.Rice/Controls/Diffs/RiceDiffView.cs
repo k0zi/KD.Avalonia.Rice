@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using KD.Avalonia.Rice.Controls.Markdowns;
+using KD.Avalonia.Rice.Controls.Code;
 
 namespace KD.Avalonia.Rice.Controls.Diffs;
 
@@ -15,7 +15,8 @@ namespace KD.Avalonia.Rice.Controls.Diffs;
 /// Shows the difference of two texts, like the diff of a code review: side by side (<see cref="DiffViewMode.SideBySide"/>)
 /// or in one column (<see cref="DiffViewMode.Inline"/>), with the changed words marked inside the changed lines, syntax
 /// colors (<see cref="Language"/>), unchanged runs folded down to <see cref="ContextLines"/> lines (click to unfold), an
-/// overview of the changes along the right edge and F7 / Shift+F7 to jump between them.
+/// overview of the changes along the right edge and F7 / Shift+F7 to jump between them. With
+/// <see cref="AllowLineClick"/> a click on a line number raises <see cref="LineClicked"/> (Shift+click: a range).
 /// The rows are virtualized, so long files scroll smoothly.
 /// </summary>
 public class RiceDiffView : TemplatedControl
@@ -36,6 +37,10 @@ public class RiceDiffView : TemplatedControl
     public static readonly StyledProperty<string?> LanguageProperty =
         AvaloniaProperty.Register<RiceDiffView, string?>(nameof(Language));
 
+    /// <summary>Colors both sides instead of the decorator of <see cref="Language"/>.</summary>
+    public static readonly StyledProperty<CodeDecorator?> DecoratorProperty =
+        AvaloniaProperty.Register<RiceDiffView, CodeDecorator?>(nameof(Decorator));
+
     public static readonly StyledProperty<DiffViewMode> ViewModeProperty =
         AvaloniaProperty.Register<RiceDiffView, DiffViewMode>(nameof(ViewMode));
 
@@ -55,6 +60,13 @@ public class RiceDiffView : TemplatedControl
     public static readonly StyledProperty<double> CodeFontSizeProperty =
         AvaloniaProperty.Register<RiceDiffView, double>(nameof(CodeFontSize), 13);
 
+    /// <summary>Line numbers are clickable: a click raises <see cref="LineClicked"/>. Default false.</summary>
+    public static readonly StyledProperty<bool> AllowLineClickProperty =
+        AvaloniaProperty.Register<RiceDiffView, bool>(nameof(AllowLineClick));
+
+    public static readonly RoutedEvent<DiffLineClickedEventArgs> LineClickedEvent =
+        RoutedEvent.Register<RiceDiffView, DiffLineClickedEventArgs>(nameof(LineClicked), RoutingStrategies.Bubble);
+
     public static readonly DirectProperty<RiceDiffView, DiffDocument?> DocumentProperty =
         AvaloniaProperty.RegisterDirect<RiceDiffView, DiffDocument?>(nameof(Document), o => o.Document);
 
@@ -65,11 +77,12 @@ public class RiceDiffView : TemplatedControl
         AvaloniaProperty.RegisterDirect<RiceDiffView, int>(nameof(CurrentChange), o => o.CurrentChange);
 
     private readonly HashSet<int> _expanded = [];
-    private readonly Dictionary<string, IBrush?> _brushes = [];
+    private readonly CodeTextRenderer _renderer;
     private DiffDocument? _document;
     private IReadOnlyList<DiffRow> _rows = [];
     private string _statistics = "";
     private int _currentChange = -1;
+    private (DiffSide Side, int Anchor, int First, int Last)? _lineSelection;
     private bool _updatePosted;
     private ItemsControl? _rowsHost;
     private RiceDiffOverview? _overview;
@@ -77,8 +90,8 @@ public class RiceDiffView : TemplatedControl
     private Button? _nextButton;
     private TextBlock? _oldHeader;
     private TextBlock? _newHeader;
-    private IReadOnlyList<IReadOnlyList<CodeToken>> _oldTokens = [];
-    private IReadOnlyList<IReadOnlyList<CodeToken>> _newTokens = [];
+    private IReadOnlyList<CodeLine> _oldLines = [];
+    private IReadOnlyList<CodeLine> _newLines = [];
 
     static RiceDiffView()
     {
@@ -87,6 +100,7 @@ public class RiceDiffView : TemplatedControl
 
     public RiceDiffView()
     {
+        _renderer = new CodeTextRenderer(this);
         ActualThemeVariantChanged += (_, _) => RefreshRows();
         ResourcesChanged += (_, _) => RefreshRows();
     }
@@ -122,6 +136,13 @@ public class RiceDiffView : TemplatedControl
         set => SetValue(LanguageProperty, value);
     }
 
+    /// <summary>Colors the code instead of the decorator of <see cref="Language"/> (<see cref="CodeDecorators.For"/>).</summary>
+    public CodeDecorator? Decorator
+    {
+        get => GetValue(DecoratorProperty);
+        set => SetValue(DecoratorProperty, value);
+    }
+
     public DiffViewMode ViewMode
     {
         get => GetValue(ViewModeProperty);
@@ -148,6 +169,26 @@ public class RiceDiffView : TemplatedControl
         get => GetValue(WrapLinesProperty);
         set => SetValue(WrapLinesProperty, value);
     }
+
+    public bool AllowLineClick
+    {
+        get => GetValue(AllowLineClickProperty);
+        set => SetValue(AllowLineClickProperty, value);
+    }
+
+    /// <summary>
+    /// A line number was clicked (<see cref="AllowLineClick"/>); Shift+click extends the range from the line clicked
+    /// before on the same side. The lines stay marked until the next click or a new text.
+    /// </summary>
+    public event EventHandler<DiffLineClickedEventArgs>? LineClicked
+    {
+        add => AddHandler(LineClickedEvent, value);
+        remove => RemoveHandler(LineClickedEvent, value);
+    }
+
+    /// <summary>The lines marked by the last click on a line number; null when none is.</summary>
+    public (DiffSide Side, int FirstLine, int LastLine)? SelectedLines =>
+        _lineSelection is { } s ? (s.Side, s.First, s.Last) : null;
 
     public FontFamily CodeFontFamily
     {
@@ -225,6 +266,36 @@ public class RiceDiffView : TemplatedControl
         BuildRows();
     }
 
+    /// <summary>
+    /// Clicks line <paramref name="number"/> of one side, as a click on its number does: marks it (with
+    /// <paramref name="extend"/>, the range from the line clicked before on the same side) and raises
+    /// <see cref="LineClicked"/>. Null when the line is not in the text.
+    /// </summary>
+    public DiffLineClickedEventArgs? ClickLine(DiffSide side, int number, bool extend = false)
+    {
+        var document = Document ?? DiffDocument.Compute(OldText, NewText, IgnoreWhitespace);
+        var count = side == DiffSide.Old ? document.OldLines.Count : document.NewLines.Count;
+        if (number < 1 || number > count)
+            return null;
+        var anchor = extend && _lineSelection is { } previous && previous.Side == side ? previous.Anchor : number;
+        var (first, last) = (Math.Min(anchor, number), Math.Max(anchor, number));
+        _lineSelection = (side, anchor, first, last);
+        InvalidateRowVisuals();
+        var args = new DiffLineClickedEventArgs(LineClickedEvent, side, first, last, document.LinesText(side, first, last));
+        RaiseEvent(args);
+        return args;
+    }
+
+    /// <summary>Unmarks the lines of the last click.</summary>
+    public void ClearLineSelection()
+    {
+        _lineSelection = null;
+        InvalidateRowVisuals();
+    }
+
+    internal bool IsLineSelected(DiffSide side, int? number) =>
+        number is { } n && _lineSelection is { } s && s.Side == side && n >= s.First && n <= s.Last;
+
     /// <summary>The difference as a unified diff (<c>git diff</c> format).</summary>
     public string ToUnifiedDiff() =>
         (Document ?? DiffDocument.Compute(OldText, NewText, IgnoreWhitespace))
@@ -264,13 +335,15 @@ public class RiceDiffView : TemplatedControl
     {
         base.OnPropertyChanged(change);
         var property = change.Property;
-        if (property == OldTextProperty || property == NewTextProperty || property == IgnoreWhitespaceProperty
-            || property == LanguageProperty)
+        if (property == OldTextProperty || property == NewTextProperty || property == IgnoreWhitespaceProperty)
         {
             _expanded.Clear();
+            _lineSelection = null;
             Document = null;
             PostUpdate();
         }
+        else if (property == LanguageProperty || property == DecoratorProperty)
+            Redecorate();
         else if (property == ViewModeProperty || property == ContextLinesProperty)
         {
             PseudoClasses.Set(":inline", ViewMode == DiffViewMode.Inline);
@@ -281,6 +354,8 @@ public class RiceDiffView : TemplatedControl
             RefreshRows();
         else if (property == OldHeaderProperty || property == NewHeaderProperty)
             UpdateHeaders();
+        else if (property == AllowLineClickProperty && !AllowLineClick)
+            ClearLineSelection();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -314,8 +389,7 @@ public class RiceDiffView : TemplatedControl
         if (Document is null)
         {
             var document = DiffDocument.Compute(OldText, NewText, IgnoreWhitespace);
-            _oldTokens = LineTokens(OldText, Language, document.OldLines.Count);
-            _newTokens = LineTokens(NewText, Language, document.NewLines.Count);
+            Decorate();
             Document = document;
             Statistics = $"+{document.AddedLines} −{document.RemovedLines}";
             PseudoClasses.Set(":identical", document.IsIdentical);
@@ -346,14 +420,16 @@ public class RiceDiffView : TemplatedControl
     {
         var oldHeader = OldHeader ?? RiceStrings.DiffOriginal;
         var newHeader = NewHeader ?? RiceStrings.DiffModified;
-        _oldHeader?.Text = ViewMode == DiffViewMode.Inline ? $"{oldHeader} \u2192 {newHeader}" : oldHeader;
+        // Inline: "old \u2192 new", or the name once when both are the same file (e.g. an edit).
+        _oldHeader?.Text = ViewMode != DiffViewMode.Inline ? oldHeader
+            : oldHeader == newHeader ? oldHeader : $"{oldHeader} \u2192 {newHeader}";
         _newHeader?.Text = newHeader;
     }
 
     // The rows keep their text layouts; after a font or theme change they are laid out and painted again.
     private void RefreshRows()
     {
-        _brushes.Clear();
+        _renderer.Reset();
         if (_rowsHost is null)
             return;
         foreach (var row in _rowsHost.GetRealizedContainers().SelectMany(c => c.GetSelfAndVisualDescendants()).OfType<RiceDiffRowView>())
@@ -382,52 +458,50 @@ public class RiceDiffView : TemplatedControl
         scroller.Offset = new Vector(scroller.Offset.X, Math.Clamp(y, 0, Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height)));
     }
 
-    internal IBrush? Brush(string key)
+    internal IBrush? Brush(string key) => _renderer.Brush(key);
+
+    internal CodeTextRenderer Renderer => _renderer;
+
+    /// <summary>The decorator in use: <see cref="Decorator"/>, else the one of <see cref="Language"/>; null: plain text.</summary>
+    public CodeDecorator? ActualDecorator => Decorator ?? CodeDecorators.For(Language);
+
+    /// <summary>The decorated line <paramref name="number"/> (1 based) of a side; empty without one.</summary>
+    internal CodeLine LineOf(bool oldSide, int? number)
     {
-        if (_brushes.TryGetValue(key, out var brush))
-            return brush;
-        brush = this.TryFindResource(key, ActualThemeVariant, out var value) ? value as IBrush : null;
-        _brushes[key] = brush;
-        return brush;
+        var lines = oldSide ? _oldLines : _newLines;
+        return number is { } n && n >= 1 && n - 1 < lines.Count ? lines[n - 1] : CodeLine.Empty;
     }
 
-    internal IReadOnlyList<CodeToken> TokensOf(bool oldSide, int? number)
+    private void Decorate()
     {
-        var lines = oldSide ? _oldTokens : _newTokens;
-        return number is { } n && n - 1 < lines.Count ? lines[n - 1] : [];
+        var decorator = ActualDecorator;
+        _oldLines = decorator is null || string.IsNullOrEmpty(OldText) ? [] : decorator.Decorate(OldText);
+        _newLines = decorator is null || string.IsNullOrEmpty(NewText) ? [] : decorator.Decorate(NewText);
     }
 
-    /// <summary>The syntax tokens of every line, relative to the line; tokens over several lines (comments) are split.</summary>
-    internal static IReadOnlyList<IReadOnlyList<CodeToken>> LineTokens(string? text, string? language, int lineCount)
+    // Other colors for the same diff: the rows are laid out again, the diff and its unfolded parts are kept.
+    private void Redecorate()
     {
-        var result = new List<CodeToken>[lineCount];
-        for (var i = 0; i < lineCount; i++)
-            result[i] = [];
-        if (string.IsNullOrEmpty(text) || !CodeHighlighter.IsSupported(language))
-            return result;
-        var starts = new List<int> { 0 };
-        for (var i = 0; i < text.Length; i++)
+        if (Document is null)
         {
-            if (text[i] == '\n')
-                starts.Add(i + 1);
+            PostUpdate();
+            return;
         }
-        foreach (var token in CodeHighlighter.Highlight(text, language))
-        {
-            var start = token.Start;
-            var end = token.Start + token.Length;
-            var line = starts.BinarySearch(start);
-            if (line < 0)
-                line = ~line - 1;
-            while (start < end && line < lineCount)
-            {
-                var lineEnd = line + 1 < starts.Count ? starts[line + 1] - 1 : text.Length;
-                var pieceEnd = Math.Min(end, lineEnd);
-                if (pieceEnd > start)
-                    result[line].Add(new CodeToken(start - starts[line], pieceEnd - start, token.Kind));
-                line++;
-                start = line < starts.Count ? starts[line] : end;
-            }
-        }
-        return result;
+        Decorate();
+        RefreshRows();
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        CodeDecorators.Changed += OnDecoratorsChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        CodeDecorators.Changed -= OnDecoratorsChanged;
+    }
+
+    private void OnDecoratorsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(Redecorate);
 }

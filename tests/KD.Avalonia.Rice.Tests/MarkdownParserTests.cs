@@ -250,4 +250,13 @@ public class MarkdownParserTests
             Assert.NotEmpty(document.Headings);
         }
     }
+
+    [Fact]
+    public void Highlighted_text_is_found_case_ignored_and_without_overlaps()
+    {
+        Assert.Equal([(0, 3), (8, 3)], KD.Avalonia.Rice.Controls.Markdowns.MarkdownHighlightTextBlock.FindAll("Foo bar FOO", "foo"));
+        Assert.Equal([(0, 2), (2, 2)], KD.Avalonia.Rice.Controls.Markdowns.MarkdownHighlightTextBlock.FindAll("aaaa", "aa"));
+        Assert.Empty(KD.Avalonia.Rice.Controls.Markdowns.MarkdownHighlightTextBlock.FindAll("text", ""));
+        Assert.Empty(KD.Avalonia.Rice.Controls.Markdowns.MarkdownHighlightTextBlock.FindAll("text", null));
+    }
 }

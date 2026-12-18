@@ -35,6 +35,19 @@ the language changing together are compared once).
   everything again.
 - Click or drag on the strip on the right to scroll there; the box on it is the visible part.
 
+## Commenting on lines
+
+With `AllowLineClick="True"` the line numbers (and the +/− signs) are clickable, like in a code review: a click marks
+the line and raises `LineClicked`, Shift+click marks the range from the line clicked before on the same side. The
+event gives the side (`DiffSide.Old` for a removed line, otherwise usually `New`), `FirstLine`, `LastLine`, `Lines`
+("12" or "12-15", for a `path:lines` reference) and `Text`, the lines themselves. Inline, the first number column is
+the old text and the second the new one. `ClickLine(side, number, extend)` does the same from code, `SelectedLines`
+gives the marked range and `ClearLineSelection()` unmarks it; a new text unmarks it too.
+
+```csharp
+diff.LineClicked += (_, e) => draft.Text += $"Review: {path}:{e.Lines}\n```\n{e.Text}\n```\n";
+```
+
 ## Properties
 
 | Member | Default | Description |
@@ -42,10 +55,12 @@ the language changing together are compared once).
 | `OldText` / `NewText` | `null` | The two texts (`\n` or `\r\n` line breaks). |
 | `OldHeader` / `NewHeader` | `null` | Titles above the sides; null: "Original" / "Modified". Inline: "old → new". |
 | `Language` | `null` | Language of the syntax colors. |
+| `Decorator` | `null` | A [code decorator](rice-code-view.md#writing-a-decorator) of its own for both sides; wins over `Language`. Its decorations (squiggles, faded code) are drawn too. |
 | `ViewMode` | `SideBySide` | `SideBySide` or `Inline`. |
 | `IgnoreWhitespace` | `false` | Lines that differ only in their whitespace (indentation, spaces) count as equal. |
 | `ContextLines` | `3` | Unchanged lines kept around a change; `-1` folds nothing. |
 | `WrapLines` | `true` | Wraps long lines; `false` cuts them at the edge. |
+| `AllowLineClick` | `false` | Line numbers are clickable: `LineClicked`, Shift+click for a range. |
 | `CodeFontFamily` / `CodeFontSize` | monospace / `13` | Font of the lines. |
 | `Statistics` | | Read only: "+12 −3", the added and removed lines (also in the header). |
 | `Document` | | Read only: the computed `DiffDocument` (blocks, lines, counts). |
@@ -61,5 +76,5 @@ one replacement, to keep the memory use in bounds.
 Brushes: `RiceDiffAddedBrush` / `RiceDiffRemovedBrush` (lines), `RiceDiffAddedWordBrush` / `RiceDiffRemovedWordBrush`
 (changed words), `RiceDiffAddedMarkBrush` / `RiceDiffRemovedMarkBrush` (signs, header icons and the overview strip),
 `RiceDiffEmptyBrush` (the empty side, folds), and the `RiceCode…Brush` syntax colors. Pseudo classes of the view:
-`:inline`, `:identical`. Texts: `RiceStrings.DiffOriginal`, `DiffModified`, `DiffPreviousChange`, `DiffNextChange`,
+`:inline`, `:identical`. The numbers of the clicked lines are marked with `RiceSelectedRowBrush`. Texts: `RiceStrings.DiffOriginal`, `DiffModified`, `DiffPreviousChange`, `DiffNextChange`,
 `DiffIdentical`, `DiffHiddenLines`.

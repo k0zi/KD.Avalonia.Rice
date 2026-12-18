@@ -1,0 +1,55 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls"
+                    xmlns:code="clr-namespace:KD.Avalonia.Rice.Controls.Code">
+  <!-- Looks like RiceCodeEditor and the Markdown code blocks, without a caret. -->
+  <ControlTheme x:Key="{x:Type code:RiceCodeView}" TargetType="code:RiceCodeView">
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+    <Setter Property="Background" Value="{DynamicResource RiceMarkdownCodeBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="8,8,12,8" />
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, JetBrains Mono, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource RiceSelectedRowBrush}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_BorderElement"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="True">
+          <DockPanel>
+            <Border DockPanel.Dock="Left" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,1,0"
+                    IsVisible="{TemplateBinding ShowLineNumbers}">
+              <rice:RiceCodeGutter Name="PART_Gutter" Padding="12,0,10,0"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   NumberBrush="{DynamicResource RiceForegroundMutedBrush}" />
+            </Border>
+            <ScrollViewer Name="PART_ScrollViewer"
+                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+              <code:RiceCodeViewText Name="PART_Text"
+                                     Margin="{TemplateBinding Padding}"
+                                     Text="{TemplateBinding Text}"
+                                     TextWrapping="{TemplateBinding TextWrapping}"
+                                     Foreground="{TemplateBinding Foreground}"
+                                     SelectionBrush="{TemplateBinding SelectionBrush}"
+                                     SelectionForegroundBrush="{x:Null}"
+                                     HorizontalAlignment="Left"
+                                     VerticalAlignment="Top" />
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:focus-within /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{DynamicResource RiceAccentBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

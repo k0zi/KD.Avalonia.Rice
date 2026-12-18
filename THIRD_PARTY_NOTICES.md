@@ -34,6 +34,28 @@ schemes. Their upstream license texts are retained alongside the adapted palette
 The distribution-inspired theme names identify the palette inspiration. No
 affiliation or endorsement by the named projects is claimed.
 
+### Trademarks
+
+The built-in theme names, the documentation and the demo refer to other
+products by name only to describe what a theme or control resembles:
+
+- Ubuntu is a registered trademark of Canonical Ltd.
+- Fedora is a trademark of Red Hat, Inc.
+- Manjaro is a trademark of Manjaro GmbH & Co. KG.
+- openSUSE and SUSE are trademarks of SUSE LLC.
+- Windows, Windows 11, Microsoft Office, Visual Studio and Visual Studio Code
+  are trademarks of the Microsoft group of companies.
+- Linux is the registered trademark of Linus Torvalds in the U.S. and other
+  countries.
+- JetBrains is a trademark of JetBrains s.r.o.
+
+All other product, project and company names (for example Nord, Solarized,
+Dracula, Gruvbox, Catppuccin, PlantUML, Mermaid, CommonMark and GitHub) are
+trademarks or names of their respective owners. KD.Avalonia.Rice is an
+independent project; it is not affiliated with, sponsored or endorsed by any of
+them. The themes use only color values and names; they contain no logos, brand
+artwork or fonts of these products.
+
 ## Demo distributions
 
 The demo additionally uses the components below. Its build and publish output
@@ -46,6 +68,13 @@ includes this file, LICENSE, and licenses/, including the demo subdirectory.
 | HarfBuzzSharp 8.3.1.3 and platform native assets | https://github.com/mono/SkiaSharp | licenses/demo/HarfBuzzSharp-LICENSE.txt and the shared notices above |
 | ANGLE native assets 2.1.27548.20260419 | https://github.com/AvaloniaUI/angle/tree/1c89805903c1482166356d3b950d474973180e61 | licenses/demo/ANGLE-LICENSE.txt |
 | Tmds.DBus.Protocol 0.94.1 | https://github.com/tmds/Tmds.DBus/tree/b4a7fed0b878f74cb54f7cca84d2889af4e596ba | licenses/demo/Tmds.DBus-MIT.txt |
+| .NET runtime 10.0.15 (Microsoft.NETCore.App), only in self-contained publishes | https://github.com/dotnet/runtime | licenses/demo/dotnet-runtime-MIT.txt and licenses/demo/dotnet-runtime-THIRD-PARTY-NOTICES.txt |
+
+A framework-dependent demo build (the default `dotnet build` / `dotnet publish`)
+does not contain the .NET runtime; a self-contained publish
+(`--self-contained -r <rid>`) redistributes it, and its notices above apply.
+When the runtime version changes, copy LICENSE.TXT and THIRD-PARTY-NOTICES.TXT
+from the matching `Microsoft.NETCore.App.Runtime.<rid>` package.
 
 The new demo rice-bowl illustration was generated for this project on
 2026-10-16 with OpenAI's built-in image generation tool, using no reference image.

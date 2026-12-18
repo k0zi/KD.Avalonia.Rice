@@ -17,6 +17,9 @@ public sealed class RiceDockLayoutState
 
     public List<string> Closed { get; init; } = [];
 
+    /// <summary>The side each closed pane was last on, where it goes back to (and whose strip may keep its button).</summary>
+    public Dictionary<string, DockSide> ClosedSides { get; init; } = [];
+
     /// <summary>The preferred size and auto hidden state of every pane (all a version 1 layout had).</summary>
     public Dictionary<string, RiceDockPaneState> Panes { get; init; } = [];
 }

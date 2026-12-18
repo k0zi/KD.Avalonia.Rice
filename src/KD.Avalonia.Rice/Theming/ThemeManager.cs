@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using KD.Avalonia.Rice.Options;
@@ -60,6 +61,17 @@ public sealed class ThemeManager : INotifyPropertyChanged
         get => _currentTheme;
         set => SetTheme(value);
     }
+
+    /// <summary>True while the operating system asks for high contrast.</summary>
+    public bool IsHighContrastRequested { get; private set; }
+
+    /// <summary>
+    /// The theme whose colors are shown: <see cref="BuiltInThemes.HighContrast"/> while the system asks for high
+    /// contrast and <see cref="RiceOptions.FollowSystemHighContrast"/> is set, else <see cref="CurrentTheme"/>. The
+    /// choice saved is always <see cref="CurrentTheme"/>.
+    /// </summary>
+    public RiceTheme ActiveTheme =>
+        IsHighContrastRequested && Options.FollowSystemHighContrast ? BuiltInThemes.HighContrast : _currentTheme;
 
     public bool IsDark => Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
 
@@ -135,6 +147,7 @@ public sealed class ThemeManager : INotifyPropertyChanged
         if (HasThemeChoice)
             Save(_settings with { ThemeId = theme.Id });
         OnPropertyChanged(nameof(CurrentTheme));
+        OnPropertyChanged(nameof(ActiveTheme));
     }
 
     /// <summary>
@@ -167,9 +180,46 @@ public sealed class ThemeManager : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsDark));
     }
 
+    /// <summary>
+    /// Follows the system's high contrast request (<see cref="RiceOptions.FollowSystemHighContrast"/>): the colors of
+    /// <see cref="BuiltInThemes.HighContrast"/> while it asks, of <see cref="CurrentTheme"/> again when it stops. The
+    /// platform's color values report it; tests call this directly.
+    /// </summary>
+    internal void SetSystemHighContrast(bool requested)
+    {
+        if (requested == IsHighContrastRequested)
+            return;
+        var before = ActiveTheme;
+        IsHighContrastRequested = requested;
+        if (ActiveTheme != before)
+            Apply();
+        OnPropertyChanged(nameof(IsHighContrastRequested));
+        OnPropertyChanged(nameof(ActiveTheme));
+    }
+
+    private IPlatformSettings? _platformSettings;
+
+    // Listens to the platform's color values once there is an application to ask.
+    private void HookPlatformSettings()
+    {
+        if (_platformSettings is not null || Application.Current?.PlatformSettings is not { } settings)
+            return;
+        _platformSettings = settings;
+        settings.ColorValuesChanged += (_, values) => SetSystemHighContrast(values.ContrastPreference == ColorContrastPreference.High);
+        try
+        {
+            SetSystemHighContrast(settings.GetColorValues().ContrastPreference == ColorContrastPreference.High);
+        }
+        catch (NotSupportedException)
+        {
+            // A platform without color values (headless) asks for nothing.
+        }
+    }
+
     /// <summary>Hooks new brushes and Fluent palettes, filled with the current theme, into <see cref="RiceStyles"/>.</summary>
     internal void Attach(IResourceDictionary resources, FluentTheme fluent)
     {
+        HookPlatformSettings();
         // The system font collection adds every family name it is asked for, found or not, to its list. Read the
         // list now, at startup, before the font lookups of the first layout.
         _systemFontNames ??= LoadSystemFontNames();
@@ -275,10 +325,11 @@ public sealed class ThemeManager : INotifyPropertyChanged
             attachment.Brushes[FontResourceKey] = font;
         else
             attachment.Brushes.Remove(FontResourceKey);
-        ApplyBrushes((ResourceDictionary)attachment.Brushes.ThemeDictionaries[ThemeVariant.Light], _currentTheme.Light);
-        ApplyBrushes((ResourceDictionary)attachment.Brushes.ThemeDictionaries[ThemeVariant.Dark], _currentTheme.Dark);
-        ApplyFluentPalette(attachment.LightPalette, _currentTheme.Light, isDark: false);
-        ApplyFluentPalette(attachment.DarkPalette, _currentTheme.Dark, isDark: true);
+        var theme = ActiveTheme;
+        ApplyBrushes((ResourceDictionary)attachment.Brushes.ThemeDictionaries[ThemeVariant.Light], theme.Light);
+        ApplyBrushes((ResourceDictionary)attachment.Brushes.ThemeDictionaries[ThemeVariant.Dark], theme.Dark);
+        ApplyFluentPalette(attachment.LightPalette, theme.Light, isDark: false);
+        ApplyFluentPalette(attachment.DarkPalette, theme.Dark, isDark: true);
     }
 
     /// <summary>The theme resources hooked into one <see cref="RiceStyles"/> instance.</summary>
@@ -297,8 +348,23 @@ public sealed class ThemeManager : INotifyPropertyChanged
         public ColorPaletteResources DarkPalette { get; } = new();
     }
 
+    // Fluent's placeholder brushes, replaced by the muted foreground in a high contrast palette.
+    private static readonly string[] PlaceholderKeys =
+    [
+        "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
+        "TextControlPlaceholderForegroundFocused", "TextControlPlaceholderForegroundDisabled",
+    ];
+
     internal static void ApplyBrushes(ResourceDictionary target, RicePalette p)
     {
+        target["RicePlaceholderOpacity"] = p.IsHighContrast ? 1.0 : 0.5;
+        foreach (var key in PlaceholderKeys)
+        {
+            if (p.IsHighContrast)
+                target[key] = new SolidColorBrush(p.ForegroundMuted);
+            else
+                target.Remove(key);
+        }
         target["RiceAccentBrush"] = new SolidColorBrush(p.Accent);
         target["RiceAccentForegroundBrush"] = new SolidColorBrush(p.AccentForeground);
         target["RiceBackgroundBrush"] = new SolidColorBrush(p.Background);
@@ -352,21 +418,46 @@ public sealed class ThemeManager : INotifyPropertyChanged
 
         // Markdown: code a shade off the background, accent tinted quote bar and table header, accent links made
         // readable on the background. Syntax colors are GitHub like, pulled a bit toward the theme foreground.
-        target["RiceMarkdownCodeBrush"] = new SolidColorBrush(ColorMath.Blend(p.Background, p.Foreground, p.IsDark ? 0.06 : 0.04));
+        var codeBackground = ColorMath.Blend(p.Background, p.Foreground, p.IsDark ? 0.06 : 0.04);
+        target["RiceMarkdownCodeBrush"] = new SolidColorBrush(codeBackground);
         target["RiceMarkdownInlineCodeBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x22 : (byte)0x14));
         target["RiceMarkdownQuoteBrush"] = new SolidColorBrush(ColorMath.Blend(p.Border, p.Accent, 0.55));
         target["RiceMarkdownTableHeaderBrush"] = new SolidColorBrush(ColorMath.Blend(p.Background, p.Accent, p.IsDark ? 0.14 : 0.08));
         target["RiceMarkdownTableStripeBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x0A : (byte)0x06));
         target["RiceMarkdownLinkBrush"] = new SolidColorBrush(ColorMath.Blend(p.Accent, p.Foreground, p.IsDark ? 0.22 : 0.08));
-        Color Syntax(string light, string dark) => ColorMath.Blend(Color.Parse(p.IsDark ? dark : light), p.Foreground, 0.12);
+        Color Syntax(string light, string dark)
+        {
+            var color = ColorMath.Blend(Color.Parse(p.IsDark ? dark : light), p.Foreground, 0.12);
+            // High contrast: pulled further toward the foreground until it reads at 7:1 on the code background.
+            for (var t = 0.2; p.IsHighContrast && t <= 1 && ColorMath.ContrastRatio(color, codeBackground) < 7; t += 0.08)
+                color = ColorMath.Blend(Color.Parse(p.IsDark ? dark : light), p.Foreground, t);
+            return color;
+        }
         target["RiceCodeKeywordBrush"] = new SolidColorBrush(Syntax("#CF222E", "#FF7B72"));
         target["RiceCodeTypeBrush"] = new SolidColorBrush(Syntax("#8250DF", "#D2A8FF"));
         target["RiceCodeStringBrush"] = new SolidColorBrush(Syntax("#0A3069", "#A5D6FF"));
         target["RiceCodeNumberBrush"] = new SolidColorBrush(Syntax("#0550AE", "#79C0FF"));
-        target["RiceCodeCommentBrush"] = new SolidColorBrush(ColorMath.Blend(p.ForegroundMuted, p.Background, 0.15));
+        target["RiceCodeCommentBrush"] = new SolidColorBrush(p.IsHighContrast ? p.ForegroundMuted : ColorMath.Blend(p.ForegroundMuted, p.Background, 0.15));
         target["RiceCodeOperatorBrush"] = new SolidColorBrush(Syntax("#953800", "#FFA657"));
         target["RiceCodeTagBrush"] = new SolidColorBrush(Syntax("#116329", "#7EE787"));
         target["RiceCodeAttributeBrush"] = new SolidColorBrush(Syntax("#0550AE", "#79C0FF"));
+        // The semantic kinds of a language server, for decorators that know them (CodeClassification).
+        target["RiceCodePreprocessorBrush"] = new SolidColorBrush(Syntax("#A0111F", "#FFA198"));
+        target["RiceCodeMethodBrush"] = new SolidColorBrush(Syntax("#8A4600", "#E3B341"));
+        target["RiceCodeParameterBrush"] = new SolidColorBrush(Syntax("#0B6E83", "#76E3EA"));
+        target["RiceCodeVariableBrush"] = new SolidColorBrush(p.Foreground);
+        target["RiceCodeFieldBrush"] = new SolidColorBrush(Syntax("#7D4E00", "#F2CC60"));
+        target["RiceCodePropertyBrush"] = new SolidColorBrush(Syntax("#0550AE", "#79C0FF"));
+        target["RiceCodeNamespaceBrush"] = new SolidColorBrush(Syntax("#57606A", "#B1BAC4"));
+        target["RiceCodeConstantBrush"] = new SolidColorBrush(Syntax("#0550AE", "#79C0FF"));
+        target["RiceCodeExcludedBrush"] = new SolidColorBrush(p.IsHighContrast ? p.ForegroundMuted : ColorMath.Blend(p.ForegroundMuted, p.Background, 0.35));
+        // Decorations of code: errors, warnings, hints and search hits (the hit behind the text, so a tint).
+        target["RiceCodeErrorBrush"] = new SolidColorBrush(p.Danger);
+        target["RiceCodeWarningBrush"] = new SolidColorBrush(p.Warning);
+        target["RiceCodeInfoBrush"] = new SolidColorBrush(p.Accent);
+        target["RiceCodeMatchBrush"] = new SolidColorBrush(p.IsHighContrast
+            ? ColorMath.Blend(p.Background, p.Accent, 0.2)
+            : ColorMath.WithAlpha(p.Accent, p.IsDark ? (byte)0x4C : (byte)0x38));
 
         // Diff: tints of the success / danger colors for whole lines, stronger ones for the changed words.
         target["RiceDiffAddedBrush"] = new SolidColorBrush(ColorMath.Blend(p.Background, p.Success, p.IsDark ? 0.16 : 0.12));
@@ -419,6 +510,9 @@ public sealed class ThemeManager : INotifyPropertyChanged
         target["RiceTrackBrush"] = new SolidColorBrush(ColorMath.Blend(p.Background, p.Foreground, p.IsDark ? 0.08 : 0.06));
         target["RiceHoverBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x18 : (byte)0x10));
         target["RiceSelectedRowBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Accent, p.IsDark ? (byte)0x38 : (byte)0x24));
+        // Found text (MarkdownView.HighlightText): the warning color behind the letters, the current place stronger.
+        target["RiceTextHighlightBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Warning, p.IsDark ? (byte)0x48 : (byte)0x40));
+        target["RiceTextCurrentHighlightBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Warning, p.IsDark ? (byte)0xA0 : (byte)0x90));
         // Timeline rail: translucent text color, so it stays visible on gradient backgrounds too.
         target["RiceTimelineRailBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x50 : (byte)0x48));
         target["RiceHoverStrongBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x28 : (byte)0x1C));
@@ -502,6 +596,17 @@ public sealed class ThemeManager : INotifyPropertyChanged
 
         target.ListLow = ColorMath.Blend(p.Surface, p.Foreground, 0.08);
         target.ListMedium = Mix(0.20, 0.20);
+
+        // High contrast: secondary, placeholder and disabled text in the muted foreground, which reads at 7:1.
+        if (p.IsHighContrast)
+        {
+            target.BaseMediumHigh = p.Foreground;
+            target.BaseMedium = p.ForegroundMuted;
+            target.BaseMediumLow = p.ForegroundMuted;
+            target.ChromeDisabledLow = p.ForegroundMuted;
+            target.ChromeGray = p.ForegroundMuted;
+            target.ChromeAltLow = p.Foreground;
+        }
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>

@@ -10,7 +10,7 @@ namespace KD.Avalonia.Rice.Controls.Markdowns;
 /// Text of a paragraph, heading or cell. Avalonia has no hyperlink inline, so the character ranges of the links are
 /// kept here and found under the pointer with the text layout: hand cursor, underline on hover, click.
 /// </summary>
-internal sealed class MarkdownTextBlock(MarkdownRenderContext context) : SelectableTextBlock
+internal sealed class MarkdownTextBlock : MarkdownHighlightTextBlock
 {
     private sealed record LinkRange(int Start, int End, string Url, Span Span);
 
@@ -19,9 +19,14 @@ internal sealed class MarkdownTextBlock(MarkdownRenderContext context) : Selecta
     private readonly List<LinkRange> _links = [];
     private LinkRange? _hover;
     private LinkRange? _pressed;
+    private readonly MarkdownRenderContext _context;
     private Point _pressPoint;
 
-    protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+    public MarkdownTextBlock(MarkdownRenderContext context)
+    {
+        _context = context;
+        context.TextBlocks.Add(this);
+    }
 
     public void AddLink(int start, int end, string url, Span span)
     {
@@ -50,15 +55,15 @@ internal sealed class MarkdownTextBlock(MarkdownRenderContext context) : Selecta
         _hover = link;
         if (link is not null)
             link.Span.TextDecorations = global::Avalonia.Media.TextDecorations.Underline;
-        Cursor = link is not null ? new Cursor(StandardCursorType.Hand) : context.Selectable ? new Cursor(StandardCursorType.Ibeam) : Cursor.Default;
+        Cursor = link is not null ? new Cursor(StandardCursorType.Hand) : _context.Selectable ? new Cursor(StandardCursorType.Ibeam) : Cursor.Default;
         ToolTip.SetTip(this, link?.Url);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (context.Selectable)
+        if (_context.Selectable)
             base.OnPointerMoved(e);
-        if (_pressed is null || !context.Selectable)
+        if (_pressed is null || !_context.Selectable)
             SetHover(LinkAt(e.GetPosition(this)));
     }
 
@@ -73,7 +78,7 @@ internal sealed class MarkdownTextBlock(MarkdownRenderContext context) : Selecta
         var point = e.GetCurrentPoint(this);
         _pressed = point.Properties.IsLeftButtonPressed ? LinkAt(point.Position) : null;
         _pressPoint = point.Position;
-        if (context.Selectable)
+        if (_context.Selectable)
             base.OnPointerPressed(e);
         else if (_pressed is not null)
             e.Handled = true;
@@ -81,7 +86,7 @@ internal sealed class MarkdownTextBlock(MarkdownRenderContext context) : Selecta
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        if (context.Selectable)
+        if (_context.Selectable)
             base.OnPointerReleased(e);
         var pressed = _pressed;
         _pressed = null;
@@ -94,6 +99,6 @@ internal sealed class MarkdownTextBlock(MarkdownRenderContext context) : Selecta
             return;
         ClearSelection();
         e.Handled = true;
-        context.LinkClicked(this, pressed.Url);
+        _context.LinkClicked(this, pressed.Url);
     }
 }

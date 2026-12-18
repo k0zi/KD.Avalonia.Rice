@@ -221,4 +221,112 @@ public class ThemeManagerTests
             dir.Delete(recursive: true);
         }
     }
+
+    // High contrast: the built-in theme reads at WCAG 2.2 AAA, and the system's request switches to it for a while.
+
+    public static TheoryData<string> Variants => ["light", "dark"];
+
+    [Theory]
+    [MemberData(nameof(Variants))]
+    public void High_contrast_text_reads_at_aaa_and_borders_stand_out(string variant)
+    {
+        var p = variant == "dark" ? BuiltInThemes.HighContrast.Dark : BuiltInThemes.HighContrast.Light;
+        var text = new (string Name, Color Fore, Color Back)[]
+        {
+            ("text on the background", p.Foreground, p.Background),
+            ("text on a surface", p.Foreground, p.Surface),
+            ("text on the alternate surface", p.Foreground, p.SurfaceAlt),
+            ("muted text on the background", p.ForegroundMuted, p.Background),
+            ("muted text on a surface", p.ForegroundMuted, p.Surface),
+            ("text on the accent", p.AccentForeground, p.Accent),
+            ("the accent as text", p.Accent, p.Background),
+            ("side menu text", p.TitleBarForeground, p.TitleBarBackground),
+            ("text on danger", p.DangerForeground, p.Danger),
+            ("danger as text", p.Danger, p.Background),
+            ("text on success", p.SuccessForeground, p.Success),
+            ("success as text", p.Success, p.Background),
+            ("text on warning", p.WarningForeground, p.Warning),
+            ("warning as text", p.Warning, p.Background),
+        };
+        foreach (var (name, fore, back) in text)
+            Assert.True(ColorMath.ContrastRatio(fore, back) >= 7, $"{variant}: {name} is {ColorMath.ContrastRatio(fore, back):0.00}:1");
+        Assert.True(ColorMath.ContrastRatio(p.Border, p.Background) >= 3);
+        // No color blobs behind the windows.
+        Assert.All(new[] { p.Gradient1, p.Gradient2, p.Gradient3 }, c => Assert.Equal(p.Background, c));
+        Assert.Contains(BuiltInThemes.HighContrast, BuiltInThemes.All);
+    }
+
+    [Theory]
+    [MemberData(nameof(Variants))]
+    public void High_contrast_code_colors_read_at_aaa_on_the_code_background(string variant)
+    {
+        var p = variant == "dark" ? BuiltInThemes.HighContrast.Dark : BuiltInThemes.HighContrast.Light;
+        var resources = new ResourceDictionary();
+        ThemeManager.ApplyBrushes(resources, p);
+        var background = ((ISolidColorBrush)resources["RiceMarkdownCodeBrush"]!).Color;
+        var match = ((ISolidColorBrush)resources["RiceCodeMatchBrush"]!).Color;
+        var names = new[]
+        {
+            "Keyword", "Type", "String", "Number", "Comment", "Operator", "Tag", "Attribute", "Preprocessor", "Method",
+            "Parameter", "Variable", "Field", "Property", "Namespace", "Constant", "Excluded",
+        };
+        foreach (var name in names)
+        {
+            var color = ((ISolidColorBrush)resources[$"RiceCode{name}Brush"]!).Color;
+            Assert.True(ColorMath.ContrastRatio(color, background) >= 7, $"{variant}: {name} is {ColorMath.ContrastRatio(color, background):0.00}:1");
+            // A search hit behind the text keeps it readable.
+            Assert.True(ColorMath.ContrastRatio(color, match) >= 4.5, $"{variant}: {name} on a hit is {ColorMath.ContrastRatio(color, match):0.00}:1");
+        }
+        Assert.True(ColorMath.ContrastRatio(((ISolidColorBrush)resources["RiceCodeErrorBrush"]!).Color, background) >= 3);
+    }
+
+    [Fact]
+    public void Contrast_ratio_follows_wcag()
+    {
+        Assert.Equal(21, ColorMath.ContrastRatio(Colors.Black, Colors.White), 3);
+        Assert.Equal(1, ColorMath.ContrastRatio(Colors.Teal, Colors.Teal), 3);
+        // #767676 on white is the classic 4.54:1.
+        Assert.Equal(4.54, ColorMath.ContrastRatio(Color.Parse("#767676"), Colors.White), 2);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_systems_high_contrast_request_shows_the_high_contrast_colors_for_a_while(bool follow)
+    {
+        var manager = ThemeManager.Instance;
+        var (options, theme) = (manager.Options, manager.CurrentTheme);
+        var dir = Directory.CreateTempSubdirectory("rice-tests-");
+        var path = Path.Combine(dir.FullName, "rice.json");
+        try
+        {
+            manager.Configure(new RiceOptions { SupportedThemes = [BuiltInThemes.Nord, BuiltInThemes.Dracula], FollowSystemHighContrast = follow },
+                new ThemeSettingsStore(path));
+            manager.SetTheme(BuiltInThemes.Dracula);
+            var resources = new ResourceDictionary();
+            manager.Attach(resources, new FluentTheme());
+            Color Accent() => ((SolidColorBrush)Brushes(resources, ThemeVariant.Dark)["RiceAccentBrush"]!).Color;
+
+            manager.SetSystemHighContrast(true);
+
+            Assert.True(manager.IsHighContrastRequested);
+            // Shown even though the app does not list it among its themes; the choice stays the user's.
+            Assert.Equal(follow ? BuiltInThemes.HighContrast : BuiltInThemes.Dracula, manager.ActiveTheme);
+            Assert.Equal(follow ? BuiltInThemes.HighContrast.Dark.Accent : BuiltInThemes.Dracula.Dark.Accent, Accent());
+            Assert.Equal(BuiltInThemes.Dracula, manager.CurrentTheme);
+            Assert.Equal("dracula", new ThemeSettingsStore(path).Load().ThemeId);
+
+            manager.SetSystemHighContrast(false);
+
+            Assert.Equal(BuiltInThemes.Dracula, manager.ActiveTheme);
+            Assert.Equal(BuiltInThemes.Dracula.Dark.Accent, Accent());
+        }
+        finally
+        {
+            manager.SetSystemHighContrast(false);
+            manager.Configure(options, new ThemeSettingsStore(Path.Combine(dir.FullName, "restore.json")));
+            manager.SetTheme(theme);
+            dir.Delete(recursive: true);
+        }
+    }
 }

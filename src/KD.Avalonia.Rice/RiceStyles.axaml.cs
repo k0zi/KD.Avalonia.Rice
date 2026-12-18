@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml;
@@ -20,6 +21,25 @@ public class RiceStyles : Styles
         var fluent = this.OfType<FluentTheme>().First();
         ThemeManager.Instance.Attach(Resources, fluent);
         RoundButtons(fluent);
+        FollowPlaceholderOpacity();
+    }
+
+    private static bool s_placeholderHooked;
+
+    // Fluent's text box template shows the placeholder at half strength, which a style cannot change (a template's
+    // value wins over a style's). Every text box's placeholder takes RicePlaceholderOpacity instead: the same 0.5, but
+    // whole in a high contrast palette, where its muted color already reads at 7:1.
+    private static void FollowPlaceholderOpacity()
+    {
+        if (s_placeholderHooked)
+            return;
+        s_placeholderHooked = true;
+        TemplatedControl.TemplateAppliedEvent.AddClassHandler<TextBox>((_, e) =>
+        {
+            if (e.NameScope.Find<TextBlock>("PART_Placeholder") is { } placeholder)
+                placeholder.Bind(Visual.OpacityProperty,
+                    placeholder.GetResourceObservable("RicePlaceholderOpacity", value => value is double opacity ? opacity : 0.5));
+        });
     }
 
     // The Fluent button themes take ControlCornerRadius like the inputs; these themes based on them give the buttons

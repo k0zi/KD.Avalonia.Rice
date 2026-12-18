@@ -1,0 +1,729 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:r="clr-namespace:KD.Avalonia.Rice"
+                    xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls"
+                    xmlns:ai="clr-namespace:KD.Avalonia.Rice.Controls.AiChat"
+                    xmlns:md="clr-namespace:KD.Avalonia.Rice.Controls.Markdowns"
+                    xmlns:diff="clr-namespace:KD.Avalonia.Rice.Controls.Diffs"
+                    xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+
+  <!-- A file or picture: the thumbnail or a file icon, and the name. -->
+  <DataTemplate x:Key="RiceAiAttachmentTemplate" x:DataType="ai:RiceAiAttachment">
+    <Border Classes="ai-chip" ToolTip.Tip="{Binding Path}">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Image Width="28" Height="28" Stretch="UniformToFill" Source="{Binding Thumbnail}"
+               IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <mi:MaterialIcon Kind="FileDocumentOutline" Width="16" Height="16"
+                         IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}" />
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </Border>
+  </DataTemplate>
+
+  <!-- The same in the prompt box, with a remove button. -->
+  <DataTemplate x:Key="RiceAiComposerAttachmentTemplate" x:DataType="ai:RiceAiAttachment">
+    <Border Classes="ai-chip" ToolTip.Tip="{Binding Path}">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Image Width="28" Height="28" Stretch="UniformToFill" Source="{Binding Thumbnail}"
+               IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <mi:MaterialIcon Kind="FileDocumentOutline" Width="16" Height="16"
+                         IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}" />
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+        <Button Classes="ai-action" Tag="remove-attachment" ToolTip.Tip="{x:Static r:RiceStrings.AiChatRemoveAttachment}">
+          <mi:MaterialIcon Kind="Close" Width="14" Height="14" />
+        </Button>
+      </StackPanel>
+    </Border>
+  </DataTemplate>
+
+  <!-- A message: the user's prompt on the right, the answer (its parts) over the full width, notes centered. -->
+  <DataTemplate x:Key="RiceAiMessageTemplate" x:DataType="ai:RiceAiMessage">
+    <Panel Classes="ai-message">
+      <!-- User -->
+      <StackPanel Classes="ai-user" IsVisible="{Binding IsUser}">
+        <ItemsControl ItemsSource="{Binding Attachments}" HorizontalAlignment="Right"
+                      ItemTemplate="{StaticResource RiceAiAttachmentTemplate}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="6" LineSpacing="6" HorizontalAlignment="Right" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <Border Classes="ai-user-bubble" IsVisible="{Binding !IsEditing}">
+          <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="ai-edit" IsVisible="{Binding IsEditing}">
+          <StackPanel Spacing="8">
+            <TextBox Text="{Binding EditText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="240" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Tag="edit-cancel" Content="{x:Static r:RiceStrings.AiChatCancel}" />
+              <Button Tag="edit-save" Classes="accent" Content="{x:Static r:RiceStrings.AiChatSave}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <StackPanel Classes="ai-actions" HorizontalAlignment="Right">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="$parent[ai:RiceAiChat].ShowMessageActions" />
+              <Binding Path="!IsEditing" />
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <Button Classes="ai-action" Tag="copy" ToolTip.Tip="{x:Static r:RiceStrings.AiChatCopy}">
+            <Panel>
+              <mi:MaterialIcon Classes="ai-copy-icon" Kind="ContentCopy" />
+              <mi:MaterialIcon Classes="ai-copied-icon" Kind="Check" />
+            </Panel>
+          </Button>
+          <Button Classes="ai-action" Tag="edit" ToolTip.Tip="{x:Static r:RiceStrings.AiChatEdit}">
+            <mi:MaterialIcon Kind="PencilOutline" />
+          </Button>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- System note -->
+      <TextBlock Classes="ai-system" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
+
+      <!-- Assistant -->
+      <StackPanel Classes="ai-assistant" IsVisible="{Binding IsAssistant}">
+        <rice:RiceSpinner IsActive="{Binding IsPending}" IsVisible="{Binding IsPending}" HorizontalAlignment="Left"
+                          Margin="2,6" />
+        <ItemsControl ItemsSource="{Binding Parts}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="10" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.DataTemplates>
+            <!-- Markdown text -->
+            <DataTemplate DataType="ai:RiceAiTextPart">
+              <md:MarkdownView Theme="{StaticResource MarkdownViewInlineTheme}" Markdown="{Binding Text}"
+                               ContentMaxWidth="NaN" />
+            </DataTemplate>
+
+            <!-- Thinking -->
+            <DataTemplate DataType="ai:RiceAiThinkingPart">
+              <StackPanel Spacing="4">
+                <ToggleButton Classes="ai-disclosure" IsChecked="{Binding IsExpanded, Mode=TwoWay}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <rice:RiceSpinner IsActive="{Binding IsActive}" IsVisible="{Binding IsActive}" />
+                    <mi:MaterialIcon Kind="Brain" Width="16" Height="16" IsVisible="{Binding !IsActive}" />
+                    <TextBlock Text="{Binding Header}" VerticalAlignment="Center" />
+                    <mi:MaterialIcon Classes="ai-chevron" Kind="ChevronRight" Width="16" Height="16" />
+                  </StackPanel>
+                </ToggleButton>
+                <Border Classes="ai-thinking" IsVisible="{Binding IsExpanded}">
+                  <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </Border>
+              </StackPanel>
+            </DataTemplate>
+
+            <!-- Tool call -->
+            <DataTemplate DataType="ai:RiceAiToolCallPart">
+              <Border Classes="ai-card ai-tool">
+                <StackPanel>
+                  <ToggleButton Classes="ai-tool-header" IsChecked="{Binding IsExpanded, Mode=TwoWay}">
+                    <DockPanel>
+                      <Panel DockPanel.Dock="Left" Width="18" Height="18" Margin="0,0,8,0">
+                        <rice:RiceSpinner IsActive="{Binding IsRunning}" IsVisible="{Binding IsRunning}" />
+                        <mi:MaterialIcon Classes="ai-ok" Kind="CheckCircleOutline" IsVisible="{Binding IsSucceeded}" />
+                        <mi:MaterialIcon Classes="ai-failed" Kind="AlertCircleOutline" IsVisible="{Binding IsFailed}" />
+                        <mi:MaterialIcon Classes="ai-denied" Kind="Cancel" IsVisible="{Binding IsDenied}" />
+                      </Panel>
+                      <Panel DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,8,0">
+                        <rice:RiceIconPresenter Content="{Binding Icon}" Width="16" Height="16" />
+                        <mi:MaterialIcon Kind="Wrench" Width="16" Height="16"
+                                         IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNull}}" />
+                      </Panel>
+                      <mi:MaterialIcon Classes="ai-chevron" DockPanel.Dock="Right" Kind="ChevronRight" Width="16" Height="16" />
+                      <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </ToggleButton>
+                  <StackPanel Classes="ai-tool-details" IsVisible="{Binding IsExpanded}">
+                    <TextBlock Classes="ai-label" Text="{x:Static r:RiceStrings.AiChatInput}" IsVisible="{Binding HasInput}" />
+                    <Border Classes="ai-code" IsVisible="{Binding HasInput}">
+                      <SelectableTextBlock Text="{Binding Input}" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBlock Classes="ai-label" Text="{x:Static r:RiceStrings.AiChatOutput}" IsVisible="{Binding HasOutput}" />
+                    <Border Classes="ai-code" IsVisible="{Binding HasOutput}">
+                      <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Disabled">
+                        <SelectableTextBlock Text="{Binding Output}" TextWrapping="Wrap" />
+                      </ScrollViewer>
+                    </Border>
+                    <diff:RiceDiffView IsVisible="{Binding HasDiff}" ViewMode="Inline" MaxHeight="360" CornerRadius="6"
+                                       OldText="{Binding OldText}" NewText="{Binding NewText}"
+                                       OldHeader="{Binding DiffPath}" NewHeader="{Binding DiffPath}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+
+            <!-- Permission question -->
+            <DataTemplate DataType="ai:RiceAiPermissionPart">
+              <Panel>
+                <Border Classes="ai-card ai-permission" IsVisible="{Binding IsPending}">
+                  <StackPanel Spacing="10">
+                    <DockPanel>
+                      <mi:MaterialIcon DockPanel.Dock="Left" Classes="ai-permission-icon" Kind="ShieldAlertOutline"
+                                       Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Top" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <Border Classes="ai-code" IsVisible="{Binding HasDescription}">
+                      <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Options}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="ai:RiceAiPermissionOption">
+                          <Button Classes="ai-permission-option" Classes.accent="{Binding IsDefault}"
+                                  Content="{Binding Label}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+                <StackPanel Classes="ai-permission-result" IsVisible="{Binding !IsPending}">
+                  <mi:MaterialIcon Classes="ai-ok" Kind="ShieldCheckOutline" IsVisible="{Binding IsAllowed}" />
+                  <mi:MaterialIcon Classes="ai-denied" Kind="ShieldOffOutline" IsVisible="{Binding !IsAllowed}" />
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="480" />
+                  <TextBlock Text="·" />
+                  <TextBlock Text="{Binding SelectedOption.Label, FallbackValue={x:Static r:RiceStrings.AiChatPermissionCancelled}, TargetNullValue={x:Static r:RiceStrings.AiChatPermissionCancelled}}" />
+                </StackPanel>
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.DataTemplates>
+        </ItemsControl>
+
+        <Border Classes="ai-error" IsVisible="{Binding IsError}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Tag="regenerate" Margin="12,0,0,0" VerticalAlignment="Center"
+                    Content="{x:Static r:RiceStrings.AiChatRetry}" />
+            <mi:MaterialIcon DockPanel.Dock="Left" Kind="AlertCircleOutline" Width="18" Height="18" Margin="0,0,8,0" />
+            <SelectableTextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+        <TextBlock Classes="ai-stopped" IsVisible="{Binding IsCancelled}" Text="{x:Static r:RiceStrings.AiChatStopped}" />
+
+        <StackPanel Classes="ai-actions">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="$parent[ai:RiceAiChat].ShowMessageActions" />
+              <Binding Path="IsFinished" />
+              <Binding Path="!IsError" />
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <Button Classes="ai-action" Tag="copy" ToolTip.Tip="{x:Static r:RiceStrings.AiChatCopy}">
+            <Panel>
+              <mi:MaterialIcon Classes="ai-copy-icon" Kind="ContentCopy" />
+              <mi:MaterialIcon Classes="ai-copied-icon" Kind="Check" />
+            </Panel>
+          </Button>
+          <Button Classes="ai-action" Tag="regenerate" ToolTip.Tip="{x:Static r:RiceStrings.AiChatRegenerate}">
+            <mi:MaterialIcon Kind="Refresh" />
+          </Button>
+          <Button Classes="ai-action" Tag="good" Classes.selected="{Binding IsGood}"
+                  ToolTip.Tip="{x:Static r:RiceStrings.AiChatGoodResponse}">
+            <Panel>
+              <mi:MaterialIcon Kind="ThumbUpOutline" IsVisible="{Binding !IsGood}" />
+              <mi:MaterialIcon Kind="ThumbUp" IsVisible="{Binding IsGood}" />
+            </Panel>
+          </Button>
+          <Button Classes="ai-action" Tag="bad" Classes.selected="{Binding IsBad}"
+                  ToolTip.Tip="{x:Static r:RiceStrings.AiChatBadResponse}">
+            <Panel>
+              <mi:MaterialIcon Kind="ThumbDownOutline" IsVisible="{Binding !IsBad}" />
+              <mi:MaterialIcon Kind="ThumbDown" IsVisible="{Binding IsBad}" />
+            </Panel>
+          </Button>
+          <Border Classes="ai-info" ToolTip.Tip="{Binding InfoText}"
+                  IsVisible="{Binding InfoText, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <mi:MaterialIcon Kind="InformationOutline" />
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </Panel>
+  </DataTemplate>
+
+  <!-- A choice in the open list of a selector: the name and the description under it. -->
+  <DataTemplate x:Key="RiceAiChoiceTemplate" x:DataType="ai:RiceAiChoice">
+    <DockPanel Margin="0,2">
+      <rice:RiceIconPresenter DockPanel.Dock="Left" Content="{Binding Icon}" Width="16" Height="16" Margin="0,0,8,0"
+                              VerticalAlignment="Top"
+                              IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <StackPanel Spacing="1">
+        <TextBlock Text="{Binding Name}" />
+        <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap" MaxWidth="260"
+                   Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                   IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </DockPanel>
+  </DataTemplate>
+
+  <!-- The closed selector: only the icon and the name. -->
+  <DataTemplate x:Key="RiceAiChoiceBoxTemplate" x:DataType="ai:RiceAiChoice">
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <rice:RiceIconPresenter Content="{Binding Icon}" Width="14" Height="14"
+                              IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+    </StackPanel>
+  </DataTemplate>
+
+  <ControlTheme x:Key="{x:Type ai:RiceAiChat}" TargetType="ai:RiceAiChat">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="True">
+          <!-- Styles of the generated messages and parts. -->
+          <Border.Styles>
+            <Style Selector="StackPanel.ai-user">
+              <Setter Property="HorizontalAlignment" Value="Right" />
+              <Setter Property="MaxWidth" Value="560" />
+              <Setter Property="Spacing" Value="4" />
+            </Style>
+            <Style Selector="Border.ai-user-bubble">
+              <Setter Property="Background" Value="{DynamicResource RiceSurfaceAltBrush}" />
+              <Setter Property="CornerRadius" Value="16" />
+              <Setter Property="Padding" Value="14,9" />
+              <Setter Property="HorizontalAlignment" Value="Right" />
+            </Style>
+            <Style Selector="Border.ai-edit">
+              <Setter Property="MinWidth" Value="360" />
+            </Style>
+            <Style Selector="TextBlock.ai-system">
+              <Setter Property="HorizontalAlignment" Value="Center" />
+              <Setter Property="FontSize" Value="12" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+              <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style Selector="StackPanel.ai-assistant">
+              <Setter Property="Spacing" Value="6" />
+            </Style>
+
+            <!-- Chips of attachments -->
+            <Style Selector="Border.ai-chip">
+              <Setter Property="Background" Value="{DynamicResource RiceSurfaceAltBrush}" />
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="CornerRadius" Value="8" />
+              <Setter Property="Padding" Value="6,4" />
+              <Setter Property="ClipToBounds" Value="True" />
+            </Style>
+            <Style Selector="Border.ai-chip Image">
+              <Setter Property="Clip">
+                <RectangleGeometry Rect="0,0,28,28" RadiusX="4" RadiusY="4" />
+              </Setter>
+            </Style>
+
+            <!-- Small flat icon buttons: message actions, chip remove -->
+            <Style Selector="Button.ai-action">
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderThickness" Value="0" />
+              <Setter Property="Padding" Value="5" />
+              <Setter Property="MinHeight" Value="0" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+              <Setter Property="CornerRadius" Value="6" />
+            </Style>
+            <Style Selector="Button.ai-action mi|MaterialIcon">
+              <Setter Property="Width" Value="16" />
+              <Setter Property="Height" Value="16" />
+            </Style>
+            <Style Selector="Button.ai-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+              <Setter Property="Background" Value="{DynamicResource RiceHoverBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+            </Style>
+            <Style Selector="Button.ai-action.selected">
+              <Setter Property="Foreground" Value="{DynamicResource RiceAccentBrush}" />
+            </Style>
+            <Style Selector="Button.ai-action mi|MaterialIcon.ai-copied-icon">
+              <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="Button.ai-action.copied mi|MaterialIcon.ai-copied-icon">
+              <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="Button.ai-action.copied mi|MaterialIcon.ai-copy-icon">
+              <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="StackPanel.ai-actions">
+              <Setter Property="Orientation" Value="Horizontal" />
+              <Setter Property="Spacing" Value="2" />
+              <Setter Property="Margin" Value="-5,0,0,0" />
+            </Style>
+            <Style Selector="StackPanel.ai-user StackPanel.ai-actions">
+              <Setter Property="Margin" Value="0,0,-5,0" />
+            </Style>
+            <Style Selector="Border.ai-info">
+              <Setter Property="Padding" Value="5" />
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style Selector="Border.ai-info mi|MaterialIcon">
+              <Setter Property="Width" Value="16" />
+              <Setter Property="Height" Value="16" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+            </Style>
+
+            <!-- Disclosure toggles of the thinking block and the tool cards -->
+            <Style Selector="ToggleButton.ai-disclosure, ToggleButton.ai-tool-header">
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderThickness" Value="0" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+              <Setter Property="Padding" Value="6,4" />
+              <Setter Property="CornerRadius" Value="6" />
+              <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style Selector="ToggleButton.ai-tool-header">
+              <Setter Property="HorizontalAlignment" Value="Stretch" />
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+              <Setter Property="Padding" Value="10,8" />
+            </Style>
+            <Style Selector="ToggleButton.ai-disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                             ToggleButton.ai-disclosure:checked /template/ ContentPresenter#PART_ContentPresenter,
+                             ToggleButton.ai-tool-header:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                             ToggleButton.ai-tool-header:checked /template/ ContentPresenter#PART_ContentPresenter">
+              <Setter Property="Background" Value="{DynamicResource RiceHoverBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+            </Style>
+            <Style Selector="ToggleButton mi|MaterialIcon.ai-chevron">
+              <Setter Property="RenderTransform" Value="none" />
+              <Setter Property="Transitions">
+                <Transitions>
+                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" />
+                </Transitions>
+              </Setter>
+            </Style>
+            <Style Selector="ToggleButton:checked mi|MaterialIcon.ai-chevron">
+              <Setter Property="RenderTransform" Value="rotate(90deg)" />
+            </Style>
+            <Style Selector="Border.ai-thinking">
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+              <Setter Property="BorderThickness" Value="2,0,0,0" />
+              <Setter Property="Padding" Value="12,2,0,2" />
+              <Setter Property="Margin" Value="12,0,0,0" />
+            </Style>
+            <Style Selector="Border.ai-thinking SelectableTextBlock">
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+              <Setter Property="FontSize" Value="13" />
+            </Style>
+
+            <!-- Cards: tool calls, permission questions -->
+            <Style Selector="Border.ai-card">
+              <Setter Property="Background" Value="{DynamicResource RiceSurfaceBrush}" />
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="CornerRadius" Value="10" />
+            </Style>
+            <Style Selector="rice|RiceWindow:gradient Border.ai-card">
+              <Setter Property="Background" Value="{DynamicResource RiceGradientSurfaceBrush}" />
+            </Style>
+            <Style Selector="Border.ai-tool">
+              <Setter Property="Padding" Value="2" />
+            </Style>
+            <Style Selector="StackPanel.ai-tool-details">
+              <Setter Property="Spacing" Value="6" />
+              <Setter Property="Margin" Value="10,4,10,10" />
+            </Style>
+            <Style Selector="TextBlock.ai-label">
+              <Setter Property="FontSize" Value="11" />
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+            </Style>
+            <Style Selector="Border.ai-code">
+              <Setter Property="Background" Value="{DynamicResource RiceMarkdownCodeBrush}" />
+              <Setter Property="CornerRadius" Value="6" />
+              <Setter Property="Padding" Value="10,8" />
+            </Style>
+            <Style Selector="Border.ai-code SelectableTextBlock">
+              <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, JetBrains Mono, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace" />
+              <Setter Property="FontSize" Value="12.5" />
+            </Style>
+            <Style Selector="mi|MaterialIcon.ai-ok">
+              <Setter Property="Foreground" Value="{DynamicResource RiceSuccessBrush}" />
+            </Style>
+            <Style Selector="mi|MaterialIcon.ai-failed">
+              <Setter Property="Foreground" Value="{DynamicResource RiceDangerBrush}" />
+            </Style>
+            <Style Selector="mi|MaterialIcon.ai-denied">
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+            </Style>
+            <Style Selector="Border.ai-permission">
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceAccentBrush}" />
+              <Setter Property="BorderThickness" Value="1.5" />
+              <Setter Property="Padding" Value="14,12" />
+            </Style>
+            <Style Selector="mi|MaterialIcon.ai-permission-icon">
+              <Setter Property="Foreground" Value="{DynamicResource RiceAccentBrush}" />
+            </Style>
+            <Style Selector="StackPanel.ai-permission-result">
+              <Setter Property="Orientation" Value="Horizontal" />
+              <Setter Property="Spacing" Value="6" />
+              <Setter Property="Margin" Value="6,2" />
+            </Style>
+            <Style Selector="StackPanel.ai-permission-result > TextBlock">
+              <Setter Property="FontSize" Value="13" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style Selector="StackPanel.ai-permission-result > mi|MaterialIcon">
+              <Setter Property="Width" Value="16" />
+              <Setter Property="Height" Value="16" />
+            </Style>
+            <Style Selector="Border.ai-error">
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceDangerBrush}" />
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="CornerRadius" Value="10" />
+              <Setter Property="Padding" Value="12,8" />
+            </Style>
+            <Style Selector="Border.ai-error mi|MaterialIcon">
+              <Setter Property="Foreground" Value="{DynamicResource RiceDangerBrush}" />
+            </Style>
+            <Style Selector="TextBlock.ai-stopped">
+              <Setter Property="FontSize" Value="12" />
+              <Setter Property="FontStyle" Value="Italic" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+            </Style>
+
+            <!-- Empty conversation -->
+            <Style Selector="Button.ai-suggestion">
+              <Setter Property="Background" Value="{DynamicResource RiceSurfaceBrush}" />
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="CornerRadius" Value="12" />
+              <Setter Property="Padding" Value="12,8" />
+              <Setter Property="MaxWidth" Value="320" />
+            </Style>
+
+            <!-- Prompt box -->
+            <Style Selector="Border.ai-composer">
+              <Setter Property="Background" Value="{DynamicResource RiceSurfaceBrush}" />
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="CornerRadius" Value="18" />
+              <Setter Property="Padding" Value="10,8" />
+              <Setter Property="BoxShadow" Value="0 2 10 0 #18000000" />
+            </Style>
+            <Style Selector="Border.ai-composer:focus-within">
+              <Setter Property="BorderBrush" Value="{DynamicResource RiceAccentBrush}" />
+            </Style>
+            <Style Selector="TextBox.ai-input">
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderThickness" Value="0" />
+              <Setter Property="MinHeight" Value="36" />
+              <Setter Property="Padding" Value="6,8" />
+            </Style>
+            <Style Selector="TextBox.ai-input:pointerover /template/ Border#PART_BorderElement,
+                             TextBox.ai-input:focus /template/ Border#PART_BorderElement">
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <Style Selector="ComboBox.ai-selector">
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderThickness" Value="0" />
+              <Setter Property="FontSize" Value="13" />
+              <Setter Property="MinHeight" Value="30" />
+              <Setter Property="Padding" Value="8,0,4,0" />
+              <Setter Property="CornerRadius" Value="8" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+              <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
+              <Setter Property="ItemTemplate" Value="{StaticResource RiceAiChoiceTemplate}" />
+              <Setter Property="SelectionBoxItemTemplate" Value="{StaticResource RiceAiChoiceBoxTemplate}" />
+            </Style>
+            <Style Selector="ComboBox.ai-selector:pointerover /template/ Border#Background">
+              <Setter Property="Background" Value="{DynamicResource RiceHoverBrush}" />
+              <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <Style Selector="Button.ai-tool-button">
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="BorderThickness" Value="0" />
+              <Setter Property="Padding" Value="6" />
+              <Setter Property="CornerRadius" Value="16" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style Selector="Button.ai-tool-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+              <Setter Property="Background" Value="{DynamicResource RiceHoverBrush}" />
+            </Style>
+            <Style Selector="Button.ai-send">
+              <Setter Property="Width" Value="34" />
+              <Setter Property="Height" Value="34" />
+              <Setter Property="Padding" Value="0" />
+              <Setter Property="CornerRadius" Value="17" />
+              <Setter Property="HorizontalContentAlignment" Value="Center" />
+              <Setter Property="VerticalContentAlignment" Value="Center" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!-- "/" and "@" list -->
+            <Style Selector="ListBox.ai-suggestions ListBoxItem">
+              <!-- The keyboard stays in the prompt box. -->
+              <Setter Property="Focusable" Value="False" />
+              <Setter Property="Padding" Value="10,6" />
+              <Setter Property="CornerRadius" Value="6" />
+            </Style>
+          </Border.Styles>
+
+          <DockPanel>
+            <!-- Prompt box -->
+            <Panel DockPanel.Dock="Bottom" Margin="16,4,16,16">
+              <Border Name="PART_Composer" Classes="ai-composer" MaxWidth="{TemplateBinding ContentMaxWidth}">
+                <StackPanel Spacing="2">
+                  <ItemsControl Name="PART_AttachmentList" Margin="2,2,2,6"
+                                ItemsSource="{Binding Attachments, RelativeSource={RelativeSource TemplatedParent}}"
+                                ItemTemplate="{StaticResource RiceAiComposerAttachmentTemplate}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                  <TextBox Name="PART_TextBox" Classes="ai-input" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220"
+                           PlaceholderText="{TemplateBinding PlaceholderText}"
+                           Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                  <DockPanel Name="PART_Toolbar">
+                    <Button Name="PART_SendButton" DockPanel.Dock="Right" Classes="accent ai-send" Margin="4,0,0,0">
+                      <Panel>
+                        <mi:MaterialIcon Classes="ai-send-icon" Kind="ArrowUp" Width="18" Height="18" />
+                        <mi:MaterialIcon Classes="ai-stop-icon" Kind="Stop" Width="18" Height="18" />
+                      </Panel>
+                    </Button>
+                    <rice:RiceProgressRing Name="PART_ContextRing" DockPanel.Dock="Right" Width="18" Height="18"
+                                           Thickness="2.5" Margin="6,0" VerticalAlignment="Center" IsVisible="False" />
+                    <ComboBox Name="PART_EffortSelector" DockPanel.Dock="Right" Classes="ai-selector"
+                              ToolTip.Tip="{x:Static r:RiceStrings.AiChatEffort}"
+                              ItemsSource="{TemplateBinding EffortLevels}"
+                              SelectedItem="{Binding SelectedEffort, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                    <ComboBox Name="PART_ModelSelector" DockPanel.Dock="Right" Classes="ai-selector"
+                              ToolTip.Tip="{x:Static r:RiceStrings.AiChatModel}"
+                              ItemsSource="{TemplateBinding Models}"
+                              SelectedItem="{Binding SelectedModel, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                      <Button Name="PART_AttachButton" Classes="ai-tool-button">
+                        <mi:MaterialIcon Kind="Paperclip" Width="18" Height="18" />
+                      </Button>
+                      <ComboBox Name="PART_PermissionSelector" Classes="ai-selector"
+                                ToolTip.Tip="{x:Static r:RiceStrings.AiChatPermissionMode}"
+                                ItemsSource="{TemplateBinding PermissionModes}"
+                                SelectedItem="{Binding SelectedPermissionMode, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                      <ContentPresenter Content="{TemplateBinding ComposerToolbarContent}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+            </Panel>
+
+            <!-- Conversation -->
+            <Panel>
+              <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsControl Name="PART_ItemsControl" Padding="16,16,16,8"
+                              MaxWidth="{TemplateBinding ContentMaxWidth}"
+                              ItemsSource="{TemplateBinding ItemsSource}"
+                              ItemTemplate="{StaticResource RiceAiMessageTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="18" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </ScrollViewer>
+
+              <StackPanel Name="PART_EmptyState" IsVisible="False" Spacing="10" Margin="24"
+                          VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="{TemplateBinding ContentMaxWidth}">
+                <rice:RiceIconPresenter Content="{TemplateBinding WelcomeIcon}" Width="48" Height="48"
+                                        HorizontalAlignment="Center" Margin="0,0,0,4"
+                                        Foreground="{DynamicResource RiceAccentBrush}"
+                                        IsVisible="{Binding WelcomeIcon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Text="{TemplateBinding WelcomeTitle}" FontSize="26" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Text="{TemplateBinding WelcomeDescription}" HorizontalAlignment="Center" TextAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="520" Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                           IsVisible="{Binding WelcomeDescription, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <ItemsControl ItemsSource="{TemplateBinding Suggestions}" Margin="0,12,0,0" HorizontalAlignment="Center">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Center" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <Button Classes="ai-suggestion" Tag="suggestion">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <!-- "/" and "@" suggestions: float over the bottom of the conversation, just above the prompt box. -->
+              <Border Name="PART_SuggestionPanel" IsVisible="False" VerticalAlignment="Bottom" Margin="16,0,16,4"
+                      MaxWidth="{TemplateBinding ContentMaxWidth}" Background="{DynamicResource RiceSurfaceBrush}"
+                      BorderBrush="{DynamicResource RiceBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="4"
+                      BoxShadow="{DynamicResource RicePopupShadow}">
+                <ListBox Name="PART_SuggestionList" Classes="ai-suggestions" Focusable="False" MaxHeight="300"
+                         Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="ai:AiSuggestionItem">
+                      <DockPanel>
+                        <rice:RiceIconPresenter DockPanel.Dock="Left" Content="{Binding Icon}" Width="16" Height="16"
+                                                Margin="0,0,10,0"
+                                                IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Description}" Margin="16,0,0,0"
+                                   FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="320" Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <rice:RiceHighlightedText SourceText="{Binding Title}" Highlights="{Binding Highlights}"
+                                                    HighlightBrush="{DynamicResource RiceAccentBrush}"
+                                                    FontFamily="Cascadia Mono, Consolas, JetBrains Mono, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"
+                                                    VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Hint}" FontSize="12" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Border>
+            </Panel>
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:empty /template/ StackPanel#PART_EmptyState">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:empty /template/ ScrollViewer#PART_ScrollViewer">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:not(:has-attachments) /template/ ItemsControl#PART_AttachmentList">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:not(:attachments) /template/ Button#PART_AttachButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:not(:models) /template/ ComboBox#PART_ModelSelector">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:not(:effort) /template/ ComboBox#PART_EffortSelector">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:not(:permissions) /template/ ComboBox#PART_PermissionSelector">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^ /template/ mi|MaterialIcon.ai-stop-icon">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:busy /template/ mi|MaterialIcon.ai-stop-icon">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:busy /template/ mi|MaterialIcon.ai-send-icon">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

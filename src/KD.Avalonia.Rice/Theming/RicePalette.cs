@@ -67,6 +67,12 @@ public sealed record RicePalette(Color Accent, Color Background, Color Surface, 
     /// <summary>Blob at the bottom of gradient windows; a pastel of a darker shade of the accent unless set.</summary>
     public Color Gradient3 { get; init; } = ColorMath.Pastel(ColorMath.Shade(Accent, -0.12), Background);
 
+    /// <summary>
+    /// A high contrast palette: the in-between tones of the standard controls (secondary and placeholder text, disabled
+    /// controls, scroll bars) are drawn in <see cref="ForegroundMuted"/> rather than blended towards the background.
+    /// </summary>
+    public bool IsHighContrast { get; init; }
+
     public bool IsDark => ColorMath.Luminance(Background) < 0.5;
 
     /// <summary>Background, surface, accent and foreground brushes for previews.</summary>
@@ -92,6 +98,25 @@ internal static class ColorMath
         Luminance(background) > 0.6 ? Color.Parse("#1A1A1A") : Colors.White;
 
     public static Color WithAlpha(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);
+
+    /// <summary>The relative luminance of WCAG 2.2: 0 for black, 1 for white.</summary>
+    public static double RelativeLuminance(Color c)
+    {
+        static double Channel(byte value)
+        {
+            var v = value / 255.0;
+            return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        }
+
+        return (0.2126 * Channel(c.R)) + (0.7152 * Channel(c.G)) + (0.0722 * Channel(c.B));
+    }
+
+    /// <summary>The contrast ratio of WCAG 2.2 between two opaque colors, from 1 to 21 (AA text: 4.5, AAA text: 7).</summary>
+    public static double ContrastRatio(Color a, Color b)
+    {
+        var (la, lb) = (RelativeLuminance(a), RelativeLuminance(b));
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
 
     /// <summary>
     /// Soft version of a color for large areas: saturation capped and the color drawn towards the background,

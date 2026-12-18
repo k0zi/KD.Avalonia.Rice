@@ -3,7 +3,7 @@ using Avalonia.Media;
 namespace KD.Avalonia.Rice.Theming;
 
 /// <summary>Themes inspired by Linux distributions, Windows 11 and popular color schemes.</summary>
-// Palette sources and retained upstream terms: THIRD_PARTY_NOTICES.md and licenses/.
+// Palette sources, retained upstream terms and the trademarks of the theme names: THIRD_PARTY_NOTICES.md and licenses/.
 public static class BuiltInThemes
 {
     public static RiceTheme Ubuntu { get; } = new("ubuntu", "Ubuntu",
@@ -150,8 +150,53 @@ public static class BuiltInThemes
             Warning = C("#FCE100"),
         });
 
+    /// <summary>
+    /// High contrast, light and dark: black on white and white on black, every text color at least 7:1 against its
+    /// ground (WCAG 2.2 AAA), strong borders and no color blobs behind the windows. Shown while the operating system
+    /// asks for high contrast (<see cref="Options.RiceOptions.FollowSystemHighContrast"/>).
+    /// </summary>
+    public static RiceTheme HighContrast { get; } = new("high-contrast", "High Contrast",
+        Light: new(C("#00009F"), C("#FFFFFF"), C("#FFFFFF"), C("#000000"))
+        {
+            IsHighContrast = true,
+            AccentForeground = C("#FFFFFF"),
+            SurfaceAlt = C("#F0F0F0"),
+            ForegroundMuted = C("#333333"),
+            Border = C("#000000"),
+            TitleBarBackground = C("#FFFFFF"),
+            TitleBarForeground = C("#000000"),
+            Danger = C("#A30000"),
+            DangerForeground = C("#FFFFFF"),
+            Success = C("#005C00"),
+            SuccessForeground = C("#FFFFFF"),
+            Warning = C("#6A4700"),
+            WarningForeground = C("#FFFFFF"),
+            Gradient1 = C("#FFFFFF"),
+            Gradient2 = C("#FFFFFF"),
+            Gradient3 = C("#FFFFFF"),
+        },
+        Dark: new(C("#1AEBFF"), C("#000000"), C("#000000"), C("#FFFFFF"))
+        {
+            IsHighContrast = true,
+            AccentForeground = C("#000000"),
+            SurfaceAlt = C("#1A1A1A"),
+            ForegroundMuted = C("#C8C8C8"),
+            Border = C("#FFFFFF"),
+            TitleBarBackground = C("#000000"),
+            TitleBarForeground = C("#FFFFFF"),
+            Danger = C("#FF7A7A"),
+            DangerForeground = C("#000000"),
+            Success = C("#3FF23F"),
+            SuccessForeground = C("#000000"),
+            Warning = C("#FFFF00"),
+            WarningForeground = C("#000000"),
+            Gradient1 = C("#000000"),
+            Gradient2 = C("#000000"),
+            Gradient3 = C("#000000"),
+        });
+
     public static IReadOnlyList<RiceTheme> All { get; } =
-        [Ubuntu, Fedora, Manjaro, OpenSuse, Nord, Solarized, Dracula, Gruvbox, Catppuccin, Windows11];
+        [Ubuntu, Fedora, Manjaro, OpenSuse, Nord, Solarized, Dracula, Gruvbox, Catppuccin, Windows11, HighContrast];
 
     private static Color C(string hex) => Color.Parse(hex);
 }

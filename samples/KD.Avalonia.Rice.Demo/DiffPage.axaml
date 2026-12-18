@@ -8,7 +8,7 @@
       <TextBlock FontSize="24" FontWeight="SemiBold" Text="Diff" />
       <TextBlock TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
                  Foreground="{DynamicResource RiceForegroundMutedBrush}"
-                 Text="RiceDiffView compares two texts line by line and marks the changed words. Unchanged runs are folded (click to unfold); F7 / Shift+F7 or the arrows jump between the changes, the strip on the right shows them all. Edit the texts below to see the diff follow." />
+                 Text="RiceDiffView compares two texts line by line and marks the changed words. Unchanged runs are folded (click to unfold); F7 / Shift+F7 or the arrows jump between the changes, the strip on the right shows them all. Click a line number (Shift+click: a range) to comment on the lines. Edit the texts below to see the diff follow." />
       <WrapPanel ItemSpacing="16" LineSpacing="8">
         <rice:RiceSegmentedControl Name="ModeSwitch" SelectedIndex="0">
           <rice:RiceSegmentedItem Content="Side by side" />
@@ -31,6 +31,6 @@
     <diff:RiceDiffView Name="Diff" Language="cs" OldHeader="RiceTabView.cs (main)" NewHeader="RiceTabView.cs (working copy)"
                        OldText="{Binding #OldEditor.Text}" NewText="{Binding #NewEditor.Text}"
                        IgnoreWhitespace="{Binding #WhitespaceCheck.IsChecked}"
-                       WrapLines="{Binding #WrapCheck.IsChecked}" />
+                       WrapLines="{Binding #WrapCheck.IsChecked}" AllowLineClick="True" />
   </DockPanel>
 </UserControl>

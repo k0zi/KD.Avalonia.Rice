@@ -74,6 +74,22 @@ CommandProviders.Add(new RiceCommandProvider("%", "Recent files", recentFiles.Se
 | `Commands` | The entries, when `GetCommands` is not set. |
 | `GetCommands` | `Func<string, IEnumerable<RiceCommandItem>>`: builds the entries from the text after the prefix (trimmed) on every change. |
 | `FilterResults` | `true` (default): rank the entries by the text after the prefix; `false`: list them as returned. |
+| `SearchWithoutPrefix` | `false` (default); `true`: the plain search (no prefix) lists the provider's entries too, below the matching commands, with the whole query; a provider without a `Prefix` is then no mode, it only adds to the plain search. |
+| `MinQueryLength` | The plain search asks a `SearchWithoutPrefix` provider from this many characters; default `2`. |
+
+One search box for everything, e.g. the commands and the text of documents (the provider is still called on every
+change, so keep it fast or cache):
+
+```csharp
+CommandProviders.Add(new RiceCommandProvider
+{
+    Prefix = "#",
+    Title = "Search the text",
+    FilterResults = false,
+    SearchWithoutPrefix = true,
+    GetCommands = text => index.Find(text).Select(hit => new RiceCommandItem(hit.Title, () => Open(hit))),
+});
+```
 
 Without modes `?` is an ordinary search text. An entry with `KeepOpen = true` runs without closing the palette (the `?`
 list uses it to switch modes).

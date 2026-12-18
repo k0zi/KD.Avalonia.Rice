@@ -12,6 +12,7 @@ themes that every control relies on.
 | [RiceCard](rice-card.md) | Raised surface with header, actions, footer and shadow |
 | [RiceGroupBox](rice-group-box.md) | Frame with the title on the top line |
 | [RiceChat](rice-chat.md) | Chat view with bubbles or IRC like log and an input box |
+| [RiceAiChat](rice-ai-chat.md) | AI assistant chat: streamed Markdown answers, thinking, tool calls, permission questions; model, effort and permission mode selectors, attachments, "/" commands and "@" mentions |
 | [RiceProgressRing](rice-progress-ring.md) | Circular progress, 0–100 % or indeterminate (spinning) |
 | [RiceProgressBar](rice-progress-bar.md) | Horizontal progress bar, 0–100 % or indeterminate (sliding) |
 | [RiceSpinner](rice-spinner.md) | Small busy indicator for buttons and status lines |
@@ -31,6 +32,7 @@ themes that every control relies on.
 | [RiceTimeline](rice-timeline.md) | Events along a line, grouped under day headers |
 | [RiceKanbanBoard](rice-kanban-board.md) | Columns of cards moved by drag and drop or the keyboard, with WIP limits and swimlanes |
 | [RiceCodeEditor](rice-code-editor.md) | Text box with syntax colors, line numbers and editor keys (indent, comment, auto indent) |
+| [RiceCodeView](rice-code-view.md) | Read only code with syntax colors, marked ranges and line numbers; code decorators for every code control |
 | [RiceDockLayout](rice-dock-layout.md) | Visual Studio like docking: tab groups dragged to new places, floating windows, auto hide, close / show; saves the layout |
 | [RiceScheduler](rice-scheduler.md) | Calendar with month, week and day views; events dragged and resized with the mouse |
 | [RiceDiffView](rice-diff.md) | Difference of two texts side by side or inline, with the changed words marked |

@@ -1,6 +1,8 @@
 using System.Collections.Specialized;
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -24,6 +26,10 @@ namespace KD.Avalonia.Rice.Controls;
 /// another child is shown there while it has no documents (<see cref="EmptyContent"/>).
 /// <see cref="SaveLayout"/> / <see cref="RestoreLayout"/> keep the whole arrangement; with <see cref="LayoutKey"/> that
 /// happens by itself, in <c>~/.config/&lt;AppId&gt;/layouts/&lt;key&gt;.json</c>.
+/// A group can be maximized over the whole layout for a while (<see cref="MaximizePane"/>); auto hidden panes can
+/// slide out when the pointer rests on their strip button (<see cref="OpenAutoHiddenOnHover"/>); closed tool windows
+/// can keep a button on their strip (<see cref="KeepClosedPanesOnStrip"/>); a tool window group can show its tab even
+/// alone (<see cref="AlwaysShowToolTabs"/>).
 /// </summary>
 public class RiceDockLayout : TemplatedControl
 {
@@ -36,6 +42,22 @@ public class RiceDockLayout : TemplatedControl
     public static readonly StyledProperty<object?> EmptyContentProperty =
         AvaloniaProperty.Register<RiceDockLayout, object?>(nameof(EmptyContent));
 
+    /// <summary>A tool window group shows its row of tabs even with one pane ("titled tabs"). Default false.</summary>
+    public static readonly StyledProperty<bool> AlwaysShowToolTabsProperty =
+        AvaloniaProperty.Register<RiceDockLayout, bool>(nameof(AlwaysShowToolTabs));
+
+    /// <summary>An auto hidden pane slides out when the pointer rests on its strip button. Default false (a click).</summary>
+    public static readonly StyledProperty<bool> OpenAutoHiddenOnHoverProperty =
+        AvaloniaProperty.Register<RiceDockLayout, bool>(nameof(OpenAutoHiddenOnHover));
+
+    /// <summary>A closed tool window keeps a dimmed button on the strip of its side, which shows it again. Default false.</summary>
+    public static readonly StyledProperty<bool> KeepClosedPanesOnStripProperty =
+        AvaloniaProperty.Register<RiceDockLayout, bool>(nameof(KeepClosedPanesOnStrip));
+
+    /// <summary>A double click on a group's title maximizes it (and restores it) instead of floating it. Default false.</summary>
+    public static readonly StyledProperty<bool> MaximizeOnTitleDoubleClickProperty =
+        AvaloniaProperty.Register<RiceDockLayout, bool>(nameof(MaximizeOnTitleDoubleClick));
+
     public static readonly DirectProperty<RiceDockLayout, RiceDockPane?> ActivePaneProperty =
         AvaloniaProperty.RegisterDirect<RiceDockLayout, RiceDockPane?>(nameof(ActivePane), o => o.ActivePane);
 
@@ -47,6 +69,12 @@ public class RiceDockLayout : TemplatedControl
 
     public static readonly RoutedEvent<RiceDockPaneEventArgs> PaneClosedEvent =
         RoutedEvent.Register<RiceDockLayout, RiceDockPaneEventArgs>(nameof(PaneClosed), RoutingStrategies.Bubble);
+
+    public static readonly RoutedEvent<RiceDockPaneEventArgs> PaneOpenedEvent =
+        RoutedEvent.Register<RiceDockLayout, RiceDockPaneEventArgs>(nameof(PaneOpened), RoutingStrategies.Bubble);
+
+    /// <summary>How long the pointer rests on a strip button before its pane slides out, and off it before it hides.</summary>
+    internal static TimeSpan HoverDelay { get; set; } = TimeSpan.FromMilliseconds(400);
 
     // Saving waits until the splitter has rested a little.
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(600);
@@ -74,6 +102,11 @@ public class RiceDockLayout : TemplatedControl
     private DispatcherTimer? _saveTimer;
     private RiceDockLayoutState? _pendingState;
     private DragState? _drag;
+    private DockGroupNode? _maximized;
+    private DispatcherTimer? _hoverTimer;
+    private RiceDockPane? _hoverPane;
+    private bool _pointerOnFlyout;
+    private bool _flyoutByHover;
 
     private sealed class FloatingEntry(DockGroupNode node, Window window, RiceDockGroupView view)
     {
@@ -128,6 +161,39 @@ public class RiceDockLayout : TemplatedControl
         set => SetValue(EmptyContentProperty, value);
     }
 
+    /// <inheritdoc cref="AlwaysShowToolTabsProperty"/>
+    public bool AlwaysShowToolTabs
+    {
+        get => GetValue(AlwaysShowToolTabsProperty);
+        set => SetValue(AlwaysShowToolTabsProperty, value);
+    }
+
+    /// <inheritdoc cref="OpenAutoHiddenOnHoverProperty"/>
+    public bool OpenAutoHiddenOnHover
+    {
+        get => GetValue(OpenAutoHiddenOnHoverProperty);
+        set => SetValue(OpenAutoHiddenOnHoverProperty, value);
+    }
+
+    /// <inheritdoc cref="KeepClosedPanesOnStripProperty"/>
+    public bool KeepClosedPanesOnStrip
+    {
+        get => GetValue(KeepClosedPanesOnStripProperty);
+        set => SetValue(KeepClosedPanesOnStripProperty, value);
+    }
+
+    /// <inheritdoc cref="MaximizeOnTitleDoubleClickProperty"/>
+    public bool MaximizeOnTitleDoubleClick
+    {
+        get => GetValue(MaximizeOnTitleDoubleClickProperty);
+        set => SetValue(MaximizeOnTitleDoubleClickProperty, value);
+    }
+
+    /// <summary>The selected pane of the maximized group, or null when no group is maximized.</summary>
+    public RiceDockPane? MaximizedPane => MaximizedGroup?.Selected;
+
+    internal DockGroupNode? MaximizedGroup => _maximized is { } group && _model.Contains(group) ? group : null;
+
     /// <summary>The pane last clicked or focused; its title bar takes the accent color.</summary>
     public RiceDockPane? ActivePane
     {
@@ -155,6 +221,13 @@ public class RiceDockLayout : TemplatedControl
         remove => RemoveHandler(PaneClosedEvent, value);
     }
 
+    /// <summary>Raised after a closed or new pane was shown (e.g. to keep a "View › Tool Windows" menu checked).</summary>
+    public event EventHandler<RiceDockPaneEventArgs>? PaneOpened
+    {
+        add => AddHandler(PaneOpenedEvent, value);
+        remove => RemoveHandler(PaneOpenedEvent, value);
+    }
+
     /// <summary>Every pane of the layout that is open: docked, auto hidden or floating.</summary>
     public IEnumerable<RiceDockPane> Panes => _known.Where(p => p.IsOpen);
 
@@ -176,8 +249,21 @@ public class RiceDockLayout : TemplatedControl
         _strips.Clear();
         foreach (var side in new[] { DockSide.Left, DockSide.Top, DockSide.Right, DockSide.Bottom })
         {
-            if (e.NameScope.Find<Panel>($"PART_{side}Strip") is { } strip)
-                _strips[side] = strip;
+            if (e.NameScope.Find<Panel>($"PART_{side}Strip") is not { } strip)
+                continue;
+            _strips[side] = strip;
+            var name = string.Format(RiceStrings.DockStrip, side switch
+            {
+                DockSide.Left => RiceStrings.DockSideLeft,
+                DockSide.Top => RiceStrings.DockSideTop,
+                DockSide.Right => RiceStrings.DockSideRight,
+                _ => RiceStrings.DockSideBottom,
+            });
+            AutomationProperties.SetName(strip, name);
+            AutomationProperties.SetLandmarkType(strip, AutomationLandmarkType.Region);
+            AutomationProperties.SetAccessibilityView(strip, AccessibilityView.Control);
+            var stripSide = side;
+            strip.ContextRequested += (_, args) => OnStripContextRequested(stripSide, args);
         }
         if (e.NameScope.Find<Panel>("PART_Root") is { } root)
         {
@@ -257,8 +343,10 @@ public class RiceDockLayout : TemplatedControl
             else if (node != main)
                 view.EmptyContent = null;
         }
+        if (_maximized is not null && !_model.Contains(_maximized))
+            _maximized = null;
         var used = new HashSet<DockNode>();
-        var root = View(_model.Root, used);
+        var root = View(_maximized ?? _model.Root, used);
         if (_treeHost.Child != root)
         {
             Detach(root);
@@ -305,8 +393,15 @@ public class RiceDockLayout : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == EmptyContentProperty && _built)
+        if ((change.Property == EmptyContentProperty || change.Property == AlwaysShowToolTabsProperty
+             || change.Property == KeepClosedPanesOnStripProperty) && _built)
             Rebuild();
+        else if (change.Property == OpenAutoHiddenOnHoverProperty && !change.GetNewValue<bool>())
+        {
+            _hoverTimer?.Stop();
+            _hoverPane = null;
+            _flyoutByHover = false;
+        }
         else if (change.Property == ContentMinSizeProperty)
         {
             foreach (var panel in _splitViews.Values)
@@ -340,12 +435,15 @@ public class RiceDockLayout : TemplatedControl
             ShowPane(pane);
             return;
         }
+        var opening = !pane.IsOpen;
         Take(pane, remember: false);
         _closed.Remove(pane);
         _model.DockNextTo([pane], group, position, group.IsDocument, pane.Size);
         pane.IsOpen = true;
         Rebuild();
         ActivatePane(pane);
+        if (opening)
+            RaiseEvent(new RiceDockPaneEventArgs(PaneOpenedEvent, pane));
         OnLayoutChanged();
     }
 
@@ -408,6 +506,7 @@ public class RiceDockLayout : TemplatedControl
         pane.IsOpen = true;
         Rebuild();
         ActivatePane(pane);
+        RaiseEvent(new RiceDockPaneEventArgs(PaneOpenedEvent, pane));
         OnLayoutChanged();
     }
 
@@ -416,6 +515,12 @@ public class RiceDockLayout : TemplatedControl
     {
         if (_model.GroupOf(pane) is { } group)
         {
+            // Another group's pane comes forward: the maximized group gives the others their room back.
+            if (MaximizedGroup is { } maximized && maximized != group)
+            {
+                _maximized = null;
+                Rebuild();
+            }
             group.Selected = pane;
             if (_groupViews.TryGetValue(group, out var view))
                 view.Refresh();
@@ -439,6 +544,38 @@ public class RiceDockLayout : TemplatedControl
         var flyout = _flyout is Border { Child: RiceDockGroupView flyoutView } ? [flyoutView] : Array.Empty<RiceDockGroupView>();
         foreach (var view in _groupViews.Values.Concat(_floating.Select(f => f.View)).Concat(flyout))
             view.SetActive(ActivePane is { } active && view.Node.Panes.Contains(active));
+    }
+
+    /// <summary>
+    /// Lets a docked pane's group fill the whole layout for a while, the other groups hidden (Maximize Tool Window).
+    /// It is not saved; <see cref="RestoreMaximized"/>, showing another group's pane, or moving, closing or hiding a
+    /// pane gives the others their room back.
+    /// </summary>
+    public void MaximizePane(RiceDockPane pane)
+    {
+        if (_model.GroupOf(pane) is not { } group)
+            return;
+        group.Selected = pane;
+        _maximized = group;
+        Rebuild();
+        SetActivePane(pane);
+    }
+
+    /// <summary>Gives the other groups their room back after <see cref="MaximizePane"/>.</summary>
+    public void RestoreMaximized()
+    {
+        if (_maximized is null)
+            return;
+        _maximized = null;
+        Rebuild();
+    }
+
+    internal void ToggleMaximized(DockGroupNode group)
+    {
+        if (MaximizedGroup == group)
+            RestoreMaximized();
+        else if (group.Selected is { } pane)
+            MaximizePane(pane);
     }
 
     /// <summary>Moves a pane into a window of its own.</summary>
@@ -534,6 +671,8 @@ public class RiceDockLayout : TemplatedControl
     // so closing or auto hiding and showing it again puts it back there.
     private void Take(RiceDockPane pane, bool remember)
     {
+        // Whatever moves, the layout is shown whole again.
+        _maximized = null;
         if (_model.GroupOf(pane) is { } group)
         {
             if (remember)
@@ -575,6 +714,7 @@ public class RiceDockLayout : TemplatedControl
     // Puts a pane back: into its last group when that is still docked, next to a pane that shared it, else at its side.
     private void Place(RiceDockPane pane)
     {
+        _maximized = null;
         if (_lastGroup.TryGetValue(pane, out var last))
         {
             if (_model.Contains(last))
@@ -676,35 +816,162 @@ public class RiceDockLayout : TemplatedControl
             strip.Children.Clear();
             foreach (var (pane, _) in _autoHidden.Where(a => a.Side == side))
                 strip.Children.Add(StripButton(pane, side));
+            if (KeepClosedPanesOnStrip)
+            {
+                foreach (var pane in _closed.Where(p => ClosedSide(p) == side))
+                    strip.Children.Add(StripButton(pane, side, closed: true));
+            }
             if (strip.Parent is Control host)
                 host.IsVisible = strip.Children.Count > 0;
         }
     }
 
-    private Control StripButton(RiceDockPane pane, DockSide side)
+    // The side a closed pane goes back to: the side it was last on, else the side it is declared at.
+    private DockSide ClosedSide(RiceDockPane pane) => _lastSide.TryGetValue(pane, out var side) ? side : pane.Dock;
+
+    /// <summary>The closed tool windows that were last on the side of a group (none for a document group).</summary>
+    internal IReadOnlyList<RiceDockPane> ClosedPanesNear(DockGroupNode group)
+    {
+        var side = group.IsDocument ? DockSide.Document : SideOf(group);
+        return side == DockSide.Document ? [] : _closed.Where(p => ClosedSide(p) == side).ToList();
+    }
+
+    // A right click on a strip: an auto hidden pane's Dock and Close, and the closed panes of the side to show again.
+    private void OnStripContextRequested(DockSide side, ContextRequestedEventArgs e)
+    {
+        if (e.Handled || e.Source is not Control source)
+            return;
+        var menu = new MenuFlyout();
+        void Item(string header, Action action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+
+        var button = source.FindAncestorOfType<Button>(includeSelf: true);
+        if (button?.Tag is RiceDockPane pane && _autoHidden.Any(a => a.Pane == pane))
+        {
+            Item(RiceStrings.DockPin, () => pane.IsCollapsed = false);
+            if (pane.CanClose)
+                Item(RiceStrings.DockClose, () => ClosePane(pane));
+        }
+        var closed = _closed.Where(p => ClosedSide(p) == side).ToList();
+        if (closed.Count > 0)
+        {
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem { Header = RiceStrings.DockClosedPanes, IsEnabled = false });
+            foreach (var p in closed)
+                Item(string.Format(RiceStrings.DockShowPane, RiceDockTab.HeaderText(p.Header)), () => ShowPane(p));
+        }
+        if (menu.Items.Count == 0)
+            return;
+        menu.ShowAt(button ?? source, showAtPointer: true);
+        e.Handled = true;
+    }
+
+    private Control StripButton(RiceDockPane pane, DockSide side, bool closed = false)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         if (pane.Icon is not null)
             content.Children.Add(new RiceIconPresenter { Content = pane.Icon, Width = 14, Height = 14 });
-        content.Children.Add(new TextBlock { Text = pane.Header?.ToString(), VerticalAlignment = VerticalAlignment.Center });
+        if (pane.IsBusy && !closed)
+        {
+            var spinner = new RiceSpinner { Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(spinner, RiceStrings.DockBusy);
+            content.Children.Add(spinner);
+        }
+        content.Children.Add(new TextBlock { Text = RiceDockTab.HeaderText(pane.Header), VerticalAlignment = VerticalAlignment.Center });
         var button = new Button
         {
+            Tag = pane,
             Content = side is DockSide.Left or DockSide.Right
                 ? new LayoutTransformControl { Child = content, LayoutTransform = new RotateTransform(90) }
                 : content,
         };
         button.Classes.Add("rice-dock-strip");
+        if (closed)
+            button.Classes.Add("closed");
         if (_flyoutPane == pane)
             button.Classes.Add("open");
         ToolTip.SetTip(button, pane.Header);
+        AutomationProperties.SetName(button, RiceDockTab.HeaderText(pane.Header));
+        if (closed)
+        {
+            button.Click += (_, _) => ShowPane(pane);
+            return button;
+        }
         button.Click += (_, _) =>
         {
-            if (_flyoutPane == pane)
-                HideFlyout();
-            else
+            if (_flyoutPane != pane)
                 ShowFlyout(pane);
+            else if (_flyoutByHover)
+                _flyoutByHover = false; // A click keeps a pane slid out by the pointer open.
+            else
+                HideFlyout();
         };
+        button.PointerEntered += (_, _) => OnStripPointer(pane, entered: true);
+        button.PointerExited += (_, _) => OnStripPointer(pane, entered: false);
         return button;
+    }
+
+    // ---- Hover --------------------------------------------------------------------------------------------------------
+
+    // With OpenAutoHiddenOnHover the pane under the pointer slides out after a rest, and a pane slid out so slides back
+    // a while after the pointer has left both its button and itself, unless the keyboard focus is in it.
+    private void OnStripPointer(RiceDockPane pane, bool entered)
+    {
+        if (!OpenAutoHiddenOnHover)
+            return;
+        if (entered)
+            _hoverPane = pane;
+        else if (_hoverPane == pane)
+            _hoverPane = null;
+        RestartHoverTimer();
+    }
+
+    private void OnFlyoutPointer(bool entered)
+    {
+        _pointerOnFlyout = entered;
+        if (OpenAutoHiddenOnHover && _flyoutByHover)
+            RestartHoverTimer();
+    }
+
+    private void RestartHoverTimer()
+    {
+        _hoverTimer ??= new DispatcherTimer(HoverDelay, DispatcherPriority.Input, (_, _) => OnHoverElapsed());
+        _hoverTimer.Stop();
+        _hoverTimer.Interval = HoverDelay;
+        _hoverTimer.Start();
+    }
+
+    /// <summary>The pointer has rested: slides out the pane under it, or hides the one it has left.</summary>
+    internal void OnHoverElapsed()
+    {
+        _hoverTimer?.Stop();
+        if (!OpenAutoHiddenOnHover)
+            return;
+        if (_hoverPane is { } pane)
+        {
+            if (_flyoutPane != pane && _autoHidden.Any(a => a.Pane == pane))
+            {
+                ShowFlyout(pane);
+                _flyoutByHover = true;
+            }
+        }
+        else if (_flyout is not null && _flyoutByHover && !_pointerOnFlyout && !_flyout.IsKeyboardFocusWithin)
+            HideFlyout();
+    }
+
+    /// <summary>The auto hidden pane slid out now, or null.</summary>
+    internal RiceDockPane? FlyoutPane => _flyoutPane;
+
+    /// <summary>For tests: the pointer rests on (or leaves) a pane's strip button or the slid out pane.</summary>
+    internal void SimulateHover(RiceDockPane? stripPane, bool onFlyout)
+    {
+        _hoverPane = stripPane;
+        _pointerOnFlyout = onFlyout;
     }
 
     private void ShowFlyout(RiceDockPane pane)
@@ -737,6 +1004,8 @@ public class RiceDockLayout : TemplatedControl
             },
         };
         border.Classes.Add("rice-dock-flyout");
+        border.PointerEntered += (_, _) => OnFlyoutPointer(entered: true);
+        border.PointerExited += (_, _) => OnFlyoutPointer(entered: false);
         _flyoutLayer.Children.Add(border);
         _flyout = border;
         _flyoutPane = pane;
@@ -757,6 +1026,8 @@ public class RiceDockLayout : TemplatedControl
         _flyoutLayer?.Children.Remove(_flyout);
         _flyout = null;
         _flyoutPane = null;
+        _flyoutByHover = false;
+        _pointerOnFlyout = false;
         RebuildStrips();
     }
 
@@ -965,6 +1236,7 @@ public class RiceDockLayout : TemplatedControl
     /// <summary>Puts every pane back to its declared place and size, open; closes the floating windows.</summary>
     public void ResetLayout()
     {
+        _maximized = null;
         CloseFloatingWindows();
         HideFlyout();
         _autoHidden.Clear();
@@ -997,6 +1269,8 @@ public class RiceDockLayout : TemplatedControl
             Selected = f.Node.Selected?.LayoutId,
         }).Where(f => f.PaneIds.Count > 0).ToList(),
         Closed = _closed.Select(p => p.LayoutId).OfType<string>().ToList(),
+        ClosedSides = _closed.Where(p => p.LayoutId is not null && _lastSide.ContainsKey(p))
+            .ToDictionary(p => p.LayoutId!, p => _lastSide[p]),
         Panes = _known.Where(p => p.LayoutId is not null)
             .ToDictionary(p => p.LayoutId!, p => new RiceDockPaneState(Math.Round(p.Size, 1), p.IsCollapsed)),
     };
@@ -1029,6 +1303,7 @@ public class RiceDockLayout : TemplatedControl
                 return;
             }
 
+            _maximized = null;
             CloseFloatingWindows();
             HideFlyout();
             _autoHidden.Clear();
@@ -1045,7 +1320,11 @@ public class RiceDockLayout : TemplatedControl
             foreach (var id in state.Closed)
             {
                 if (Find(id) is { } pane && used.Add(pane))
+                {
                     _closed.Add(pane);
+                    if (state.ClosedSides.TryGetValue(id, out var side))
+                        _lastSide[pane] = side;
+                }
             }
             var owner = TopLevel.GetTopLevel(this) as Window;
             var floatingGroups = owner is null

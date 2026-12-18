@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ai="clr-namespace:KD.Avalonia.Rice.Controls.AiChat;assembly=KD.Avalonia.Rice"
+             xmlns:icons="clr-namespace:Material.Icons;assembly=Material.Icons"
+             xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="KD.Avalonia.Rice.Demo.AiChatPage">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="24,16,24,8">
+      <Button Name="NewChatButton" DockPanel.Dock="Right" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <mi:MaterialIcon Kind="SquareEditOutline" Width="16" Height="16" />
+          <TextBlock Text="New chat" />
+        </StackPanel>
+      </Button>
+      <StackPanel Spacing="2">
+        <TextBlock FontSize="24" FontWeight="SemiBold" Text="AI chat" />
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                   Text="RiceAiChat with a simulated assistant. Try the suggestions, “/” for commands, “@” for files, the selectors under the prompt, and “Ask before edits” vs. “Accept edits”." />
+      </StackPanel>
+    </DockPanel>
+    <ai:RiceAiChat Name="Chat" WelcomeIcon="{x:Static icons:MaterialIconKind.CreationOutline}"
+                   WelcomeDescription="A simulated assistant: it streams Markdown, thinks, calls tools and asks before it edits a file." />
+  </DockPanel>
+</UserControl>

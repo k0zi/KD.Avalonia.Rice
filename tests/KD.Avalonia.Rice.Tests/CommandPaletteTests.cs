@@ -239,4 +239,44 @@ public class CommandPaletteTests
 
         public void Execute(object? parameter) => execute();
     }
+
+    [Fact]
+    public void A_provider_searched_without_its_prefix_adds_its_entries_below_the_commands()
+    {
+        var command = new RiceCommandItem("Charts settings", () => { });
+        var received = new List<string>();
+        var content = new RiceCommandProvider
+        {
+            Prefix = "#",
+            Title = "Search text",
+            FilterResults = false,
+            SearchWithoutPrefix = true,
+            GetCommands = text =>
+            {
+                received.Add(text);
+                return [new RiceCommandItem($"Found {text}", () => { }), command];
+            },
+        };
+
+        var (matches, mode) = CommandSearch.Run([command], [content], " chart ", [], 50, _ => { });
+
+        Assert.Null(mode);
+        // The command once, first; the whole query goes to the provider.
+        Assert.Equal(["Charts settings", "Found chart"], matches.Select(m => m.Command.Title));
+        Assert.Equal(["chart"], received);
+        // Below MinQueryLength the provider is not asked; with its prefix it is a mode as before.
+        Assert.Equal([command], CommandSearch.Run([command], [content], "c", [], 50, _ => { }).Matches.Select(m => m.Command));
+        Assert.Same(content, CommandSearch.Run([command], [content], "#chart", [], 50, _ => { }).Mode);
+        Assert.Equal(["chart", "chart"], received);
+    }
+
+    [Fact]
+    public void A_provider_without_a_prefix_is_no_mode_but_adds_to_the_plain_search()
+    {
+        var extra = new RiceCommandProvider { SearchWithoutPrefix = true, Commands = [new RiceCommandItem("Chat log", () => { })] };
+
+        Assert.Equal(["Chat log"], CommandSearch.Run([], [extra], "chat", [], 50, _ => { }).Matches.Select(m => m.Command.Title));
+        // "?" lists no mode for it.
+        Assert.Empty(CommandSearch.Run([], [extra], "?", [], 50, _ => { }).Matches);
+    }
 }

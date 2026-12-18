@@ -1,8 +1,8 @@
 # RiceCodeEditor
 
 Light code editor for snippets, configuration files and scripts: a `TextBox` with syntax colored text, line numbers and
-the caret's line highlighted, plus the usual editor keys. The colors are those of the code blocks of the
-[Markdown view](rice-markdown.md), from the same highlighter.
+the caret's line highlighted, plus the usual editor keys. The colors come from a code decorator, the same as in the
+[code view](rice-code-view.md), the [diff view](rice-diff.md) and the code blocks of the [Markdown view](rice-markdown.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/code-editor-dark.png" />
@@ -16,7 +16,9 @@ the caret's line highlighted, plus the usual editor keys. The colors are those o
 ```
 
 `Language` takes the names of the Markdown info strings: `cs` / `csharp`, `xaml` / `xml` / `html` / `axaml`, `json`,
-`js` / `ts`, `py`, `bash` / `sh`, `sql`, `yaml`, `plantuml`, `mermaid`. Other values (or `null`) show plain text.
+`js` / `ts`, `py`, `bash` / `sh`, `sql`, `yaml`, `plantuml`, `mermaid`, and the languages registered with
+`CodeDecorators.Register`. Other values (or `null`) show plain text. `Decorator` colors with a decorator of its own, and
+`Decorations` marks ranges (errors, warnings, search hits) with a tool tip; see [Code decorators](rice-code-view.md#writing-a-decorator).
 
 It is a `TextBox` underneath: bind `Text`, use `CaretIndex`, `SelectionStart` / `SelectionEnd`, `SelectedText`,
 `IsReadOnly`, `PlaceholderText`, `Undo()` / `Redo()`, `TextChanged` as usual. `AcceptsReturn` and `AcceptsTab` are on,
@@ -42,6 +44,8 @@ The line comment comes from the language: `//` (C#, JavaScript), `#` (Python, Ba
 | Property | Default | Description |
 |----------|---------|-------------|
 | `Language` | `null` | Language of the code (see above). |
+| `Decorator` | `null` | A `CodeDecorator` of its own; wins over `Language`. |
+| `Decorations` | `null` | Ranges to mark, counted from the start of the text (`CodeDecoration`). |
 | `ShowLineNumbers` | `true` | The line number gutter on the left; the caret's line number is brighter. |
 | `HighlightCurrentLine` | `true` | A band behind the caret's line (hidden while text is selected). |
 | `TabSize` | `4` | Width of a tab stop in spaces (1–16). |
@@ -49,8 +53,8 @@ The line comment comes from the language: `//` (C#, JavaScript), `#` (Python, Ba
 | `AutoIndent` | `true` | Enter keeps the indentation. |
 | `LineComment` | `null` | Overrides the line comment of the language. |
 
-The whole text is colored again on every change, which is quick up to a few thousand lines; for large files use a full
-editor control such as AvaloniaEdit.
+A line based decorator colors only the lines an edit changed; the built in one colors the whole text again on every
+change, which is quick up to a few thousand lines. For large files use a full editor control such as AvaloniaEdit.
 
 ## Styling
 
@@ -58,4 +62,5 @@ The editor uses `RiceMarkdownCodeBrush` as background (like the Markdown code bl
 selection (the selected text keeps its colors), `RiceHoverBrush` for the current line and the `RiceCode…Brush` resources
 for the syntax colors (see [Getting started](getting-started.md)). The border takes the accent color while the editor
 has the focus. Template parts: `PART_TextPresenter` (a `RiceCodeTextPresenter`), `PART_ScrollViewer`, `PART_Gutter`
-(`RiceCodeGutter`), `PART_LineHighlight` (`RiceCodeLineHighlight`).
+(`RiceCodeGutter`), `PART_LineHighlight` (`RiceCodeLineHighlight`), `PART_UnderText` / `PART_OverText` (the layers
+that draw the decorations behind and over the text).

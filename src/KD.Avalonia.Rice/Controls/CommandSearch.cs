@@ -144,14 +144,31 @@ internal static class CommandSearch
         var mode = modes.OrderByDescending(p => p.Prefix.Length)
             .FirstOrDefault(p => text.StartsWith(p.Prefix, StringComparison.Ordinal));
         if (mode is null)
-            return (Search(commands, text, recent, maxResults), null);
+        {
+            var found = Search(commands, text, recent, maxResults);
+            // Providers searched without their prefix add their entries below the commands.
+            var plain = text.Trim();
+            foreach (var provider in providers.Where(p => p.SearchWithoutPrefix && plain.Length >= Math.Max(1, p.MinQueryLength)))
+            {
+                if (found.Count >= maxResults)
+                    break;
+                var shown = found.Select(m => m.Command).ToHashSet();
+                found.AddRange(Entries(provider, plain, recent, maxResults - found.Count).Where(m => !shown.Contains(m.Command)));
+            }
+            return (found, null);
+        }
 
         var rest = text[mode.Prefix.Length..].Trim();
-        var items = mode.GetCommands?.Invoke(rest) ?? mode.Commands;
-        var matches = mode.FilterResults
-            ? Search(items, rest, recent, maxResults)
+        return (Entries(mode, rest, recent, maxResults), mode);
+    }
+
+    private static List<RiceCommandMatch> Entries(RiceCommandProvider provider, string text, IReadOnlyList<RiceCommandItem> recent,
+        int maxResults)
+    {
+        var items = provider.GetCommands?.Invoke(text) ?? provider.Commands;
+        return provider.FilterResults
+            ? Search(items, text, recent, maxResults)
             : items.Take(maxResults).Select(c => new RiceCommandMatch(c, 0, [])).ToList();
-        return (matches, mode);
     }
 
     public static List<RiceCommandMatch> Search(IEnumerable<RiceCommandItem> commands, string? query,

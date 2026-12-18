@@ -25,6 +25,14 @@
     <Setter Property="BorderBrush" Value="{DynamicResource RiceAccentBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
   </Style>
+  <!-- A closed pane kept on its strip (KeepClosedPanesOnStrip): dimmed, without a ground, clear on hover. -->
+  <Style Selector="rice|RiceDockLayout Button.rice-dock-strip.closed">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.65" />
+  </Style>
+  <Style Selector="rice|RiceDockLayout Button.rice-dock-strip.closed:pointerover">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
 
   <!-- An auto hidden pane slid out over the content. -->
   <Style Selector="rice|RiceDockLayout Border.rice-dock-flyout">

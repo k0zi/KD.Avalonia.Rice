@@ -20,6 +20,7 @@ versions and which components are included only in the demo.
 - demo/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt: THIRD-PARTY-NOTICES.txt from SkiaSharp.NativeAssets.Linux 3.119.4; the HarfBuzzSharp.NativeAssets.Linux 8.3.1.3 copy was byte-identical.
 - demo/ANGLE-LICENSE.txt: LICENSE from Avalonia.Angle.Windows.Natives 2.1.27548.20260419 NuGet.
 - demo/Tmds.DBus-MIT.txt: COPYING at commit b4a7fed0b878f74cb54f7cca84d2889af4e596ba.
+- demo/dotnet-runtime-MIT.txt and demo/dotnet-runtime-THIRD-PARTY-NOTICES.txt: LICENSE.TXT and THIRD-PARTY-NOTICES.TXT from the Microsoft.NETCore.App.Runtime.linux-x64 10.0.15 NuGet package (runtime pack of self-contained publishes), copied 2026-12-16.
 
 Specification test data licensing is documented separately in
 ../tests/KD.Avalonia.Rice.Tests/TestData/README.md.

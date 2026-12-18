@@ -54,6 +54,15 @@ public partial class DockLayoutPage : UserControl
         ViewButton.Click += (_, _) => ShowViewMenu();
         NewDocumentButton.Click += (_, _) => AddDocument($"Untitled {++_untitled}", "cs", "");
         ResetButton.Click += (_, _) => Layout.ResetLayout();
+        BuildButton.Click += async (_, _) =>
+        {
+            // A busy pane shows a spinner on its title, its tab and its strip button.
+            Output.IsBusy = true;
+            BuildButton.IsEnabled = false;
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            Output.IsBusy = false;
+            BuildButton.IsEnabled = true;
+        };
         Layout.LayoutChanged += (_, _) => ShowLayout();
         Layout.Loaded += (_, _) => ShowLayout();
         Layout.PaneClosing += OnPaneClosing;

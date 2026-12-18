@@ -26,4 +26,26 @@
       </ControlTemplate>
     </Setter>
   </ControlTheme>
+
+  <!-- Without its own scroll viewer and padding: as tall as the text, for Markdown inside a scrolling list
+       (e.g. the answers of RiceAiChat). Use it with Theme="{StaticResource MarkdownViewInlineTheme}". -->
+  <ControlTheme x:Key="MarkdownViewInlineTheme" TargetType="md:MarkdownView"
+                BasedOn="{StaticResource {x:Type md:MarkdownView}}">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Panel>
+            <Decorator Name="PART_Host" Padding="{TemplateBinding Padding}"
+                       MaxWidth="{TemplateBinding ContentMaxWidth}" HorizontalAlignment="Stretch" />
+            <Panel Name="PART_Overlay" IsVisible="False" Background="{DynamicResource RiceOverlayBrush}" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
 </ResourceDictionary>

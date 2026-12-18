@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using KD.Avalonia.Rice.Controls.Charts;
+using KD.Avalonia.Rice.Controls.Code;
 using KD.Avalonia.Rice.Controls.Uml;
 using Material.Icons;
 using Material.Icons.Avalonia;
@@ -63,6 +64,18 @@ public class MarkdownView : TemplatedControl
         AvaloniaProperty.Register<MarkdownView, FontFamily>(nameof(CodeFontFamily),
             new FontFamily("Cascadia Mono, Consolas, JetBrains Mono, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"));
 
+    public static readonly StyledProperty<bool> ShowCodeWrapButtonProperty =
+        AvaloniaProperty.Register<MarkdownView, bool>(nameof(ShowCodeWrapButton));
+
+    public static readonly StyledProperty<string?> HighlightTextProperty =
+        AvaloniaProperty.Register<MarkdownView, string?>(nameof(HighlightText));
+
+    public static readonly StyledProperty<int> CurrentHighlightProperty =
+        AvaloniaProperty.Register<MarkdownView, int>(nameof(CurrentHighlight), -1, coerce: (_, value) => Math.Max(value, -1));
+
+    public static readonly DirectProperty<MarkdownView, int> HighlightCountProperty =
+        AvaloniaProperty.RegisterDirect<MarkdownView, int>(nameof(HighlightCount), o => o.HighlightCount);
+
     public static readonly RoutedEvent<MarkdownLinkClickedEventArgs> LinkClickedEvent =
         RoutedEvent.Register<MarkdownView, MarkdownLinkClickedEventArgs>(nameof(LinkClicked), RoutingStrategies.Bubble);
 
@@ -72,6 +85,7 @@ public class MarkdownView : TemplatedControl
     private MarkdownDocument? _document;
     private MarkdownRenderContext? _context;
     private bool _renderPending;
+    private int _highlightCount;
 
     public MarkdownView() => UpdatePseudoClasses();
 
@@ -127,6 +141,40 @@ public class MarkdownView : TemplatedControl
     {
         get => GetValue(CodeFontFamilyProperty);
         set => SetValue(CodeFontFamilyProperty, value);
+    }
+
+    /// <summary>Code blocks get a toggle beside the copy button that wraps their long lines. Default false.</summary>
+    public bool ShowCodeWrapButton
+    {
+        get => GetValue(ShowCodeWrapButtonProperty);
+        set => SetValue(ShowCodeWrapButtonProperty, value);
+    }
+
+    /// <summary>
+    /// Marks every place of this text in the shown text (paragraphs, headings, tables, code), case ignored, like the
+    /// matches of a find bar; null or empty marks nothing. <see cref="HighlightCount"/> counts the places.
+    /// </summary>
+    public string? HighlightText
+    {
+        get => GetValue(HighlightTextProperty);
+        set => SetValue(HighlightTextProperty, value);
+    }
+
+    /// <summary>
+    /// The place of <see cref="HighlightText"/> marked as the current one (0 based, in reading order) and scrolled into
+    /// view; -1: none.
+    /// </summary>
+    public int CurrentHighlight
+    {
+        get => GetValue(CurrentHighlightProperty);
+        set => SetValue(CurrentHighlightProperty, value);
+    }
+
+    /// <summary>The number of places of <see cref="HighlightText"/> in the shown text.</summary>
+    public int HighlightCount
+    {
+        get => _highlightCount;
+        private set => SetAndRaise(HighlightCountProperty, ref _highlightCount, value);
     }
 
     /// <summary>
@@ -186,10 +234,30 @@ public class MarkdownView : TemplatedControl
             UpdatePseudoClasses();
             ScheduleRender();
         }
+        else if (property == HighlightTextProperty)
+            ApplyHighlights(bringIntoView: false);
+        else if (property == CurrentHighlightProperty)
+            ApplyHighlights(bringIntoView: true);
         else if (property == BaseUriProperty || property == IsTextSelectionEnabledProperty || property == RenderDiagramsProperty
-                 || property == CodeFontFamilyProperty || property == FontSizeProperty || property == MaxDiagramHeightProperty)
+                 || property == CodeFontFamilyProperty || property == FontSizeProperty || property == MaxDiagramHeightProperty
+                 || property == ShowCodeWrapButtonProperty)
             ScheduleRender();
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        CodeDecorators.Changed += OnDecoratorsChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        CodeDecorators.Changed -= OnDecoratorsChanged;
+    }
+
+    // A language colored another way: the code blocks are drawn again.
+    private void OnDecoratorsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(ScheduleRender);
 
     /// <summary>Changes are rendered once, after the current batch of property changes.</summary>
     private void ScheduleRender()
@@ -211,6 +279,7 @@ public class MarkdownView : TemplatedControl
         {
             _host.Child = null;
             _context = null;
+            HighlightCount = 0;
             return;
         }
 
@@ -222,14 +291,50 @@ public class MarkdownView : TemplatedControl
             FontSize = fontSize,
             CodeFontFamily = CodeFontFamily,
             Selectable = IsTextSelectionEnabled,
+            CodeWrapButton = ShowCodeWrapButton,
             BaseUri = BaseUri,
             AvailableWidth = Math.Max(0, _host.Bounds.Width - _host.Padding.Left - _host.Padding.Right),
         };
         // The scroll position stays when the text is edited (live preview).
         var offset = _scrollViewer?.Offset ?? default;
         _host.Child = new MarkdownRenderer(_context).Render(document);
+        // The places are counted in the laid out text.
+        var rendered = _context;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(rendered, _context))
+                ApplyHighlights(bringIntoView: CurrentHighlight >= 0);
+        }, DispatcherPriority.Loaded);
         if (_scrollViewer is { } scrollViewer && offset != default)
             Dispatcher.UIThread.Post(() => scrollViewer.Offset = offset, DispatcherPriority.Loaded);
+    }
+
+    // The places are counted over the text blocks in reading order; the current one is marked in its block.
+    private void ApplyHighlights(bool bringIntoView)
+    {
+        var term = HighlightText;
+        var total = 0;
+        (MarkdownHighlightTextBlock Block, int Match)? current = null;
+        foreach (var block in _context?.TextBlocks ?? [])
+        {
+            block.HighlightTerm = term;
+            var count = block.Matches.Count;
+            var local = CurrentHighlight - total;
+            block.CurrentMatch = local >= 0 && local < count ? local : -1;
+            if (block.CurrentMatch >= 0)
+                current = (block, local);
+            total += count;
+        }
+        HighlightCount = total;
+        if (bringIntoView && current is { } target)
+        {
+            // After the layout, so the box of the place is known.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (target.Block.MatchBounds(target.Match) is { } bounds)
+                    target.Block.BringIntoView(bounds.Inflate(new Thickness(0, 24)));
+            }, DispatcherPriority.Loaded);
+        }
     }
 
     private void OnLinkClicked(Control source, string url)

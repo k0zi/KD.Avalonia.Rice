@@ -56,6 +56,10 @@ foreach (var heading in DocView.Document!.Headings)
 | `MaxDiagramHeight` | `560` | Diagrams are scaled down to fit this height and the width of the text. |
 | `ContentMaxWidth` | `900` | Width of the text column; a wider view centers it. |
 | `CodeFontFamily` | Cascadia Mono, Consolas, … | Font of code blocks and code spans. |
+| `ShowCodeWrapButton` | `false` | Code blocks get a toggle beside the copy button that wraps their long lines (only that block; the copy stays as written). Text: `RiceStrings.MarkdownWrapLines`. |
+| `HighlightText` | `null` | Marks every place of this text (case ignored) in paragraphs, headings, tables and code blocks, like the matches of a find bar. |
+| `CurrentHighlight` | `-1` | The place marked as the current one (0 based, in reading order), in a stronger color and scrolled into view. |
+| `HighlightCount` | – | Read-only, the number of places of `HighlightText`. |
 | `FontSize` | `14` | Base font size; headings and code are sized from it. |
 | `Padding` | `28,20` | Space around the text. |
 
@@ -68,6 +72,13 @@ Links show the URL as a tooltip and are underlined under the pointer; dragging o
 following it. Diagrams show a copy and an expand button when hovered; the expand button (or a double click) opens the
 diagram over the text with zoom and pan, `Esc` closes it. The mouse wheel over a diagram in the text scrolls the
 document.
+
+To put the text inside another scrolling view (chat messages, a list, a card), use the `MarkdownViewInlineTheme`
+control theme: no scroll viewer of its own, no padding, as high as its content.
+
+```xml
+<rice:MarkdownView Markdown="{Binding Text}" Theme="{StaticResource MarkdownViewInlineTheme}" />
+```
 
 ## Supported Markdown
 
@@ -151,10 +162,14 @@ The view follows the theme and the light/dark switch:
 | `RiceMarkdownQuoteBrush` | Bar of block quotes |
 | `RiceMarkdownTableHeaderBrush`, `RiceMarkdownTableStripeBrush` | Table header and every second row |
 | `RiceMarkdownLinkBrush` | Links |
-| `RiceCodeKeywordBrush`, `RiceCodeTypeBrush`, `RiceCodeStringBrush`, `RiceCodeNumberBrush`, `RiceCodeCommentBrush`, `RiceCodeOperatorBrush`, `RiceCodeTagBrush`, `RiceCodeAttributeBrush` | Syntax colors |
+| `RiceCodeKeywordBrush`, `RiceCodeTypeBrush`, `RiceCodeStringBrush`, `RiceCodeNumberBrush`, `RiceCodeCommentBrush`, `RiceCodeOperatorBrush`, `RiceCodeTagBrush`, `RiceCodeAttributeBrush`, … | Syntax colors (see [code decorators](rice-code-view.md#classifications-and-colors)) |
 | `RiceChartSeries0Brush` … `RiceChartSeries7Brush` | Pie slices, gantt sections, mind map branches (0 is the accent) |
 
 The diagrams use the `RiceUml*` brushes of the [UML controls](rice-uml.md#colors).
+
+Code blocks are colored by the decorator of their info string (`CodeDecorators.For`): register one with
+`CodeDecorators.Register` to color a language your own way. Of the decorations, backgrounds, underlines (squiggles too)
+and strike throughs are shown, faded code at half strength.
 
 ## Known limitations
 

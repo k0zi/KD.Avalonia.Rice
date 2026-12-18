@@ -230,7 +230,7 @@ public class RiceCommandPalette : TemplatedControl
 
     // With modes the default placeholder mentions the "?" list.
     private void UpdatePlaceholder() => _searchBox?.PlaceholderText = Placeholder
-        ?? (Providers?.Any() == true ? RiceStrings.CommandPalettePlaceholderWithModes : RiceStrings.CommandPalettePlaceholder);
+        ?? (Providers?.Any(p => !string.IsNullOrEmpty(p.Prefix)) == true ? RiceStrings.CommandPalettePlaceholderWithModes : RiceStrings.CommandPalettePlaceholder);
 
     private void Refresh()
     {

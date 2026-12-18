@@ -1,18 +1,26 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace KD.Avalonia.Rice.Controls;
 
 /// <summary>
 /// A tab group of a <see cref="RiceDockLayout"/> on screen: the title bar of the selected pane (tool windows), the
-/// tabs (on top for documents, at the bottom for two or more tool windows) and the selected pane.
+/// tabs (on top for documents, at the bottom for two or more tool windows, or for one with
+/// <see cref="RiceDockLayout.AlwaysShowToolTabs"/>) and the selected pane.
 /// Dragging the title moves the whole group, dragging a tab only its pane (along the tabs it reorders them).
+/// A row of tabs wider than its room scrolls with the mouse wheel, keeps the selected tab in sight and ends in a
+/// button that lists the tabs out of sight (typing filters them).
 /// Pseudo classes: <c>:document</c>, <c>:floating</c>, <c>:flyout</c> (slid out from an auto hide strip),
-/// <c>:has-tabs</c>, <c>:empty</c>.
+/// <c>:has-tabs</c>, <c>:empty</c>, <c>:busy</c> (the selected pane is <see cref="RiceDockPane.IsBusy"/>),
+/// <c>:maximized</c>.
 /// </summary>
 public class RiceDockGroupView : TemplatedControl
 {
@@ -39,10 +47,17 @@ public class RiceDockGroupView : TemplatedControl
     }
 
     private const double DragThreshold = 6;
+    // How far a notch of the mouse wheel scrolls a row of tabs sideways.
+    private const double WheelStep = 48;
 
     private Panel? _paneHost;
     private Panel? _topTabs;
     private Panel? _bottomTabs;
+    private ScrollViewer? _topScroll;
+    private ScrollViewer? _bottomScroll;
+    private Button? _topHiddenButton;
+    private Button? _bottomHiddenButton;
+    private bool _bringIntoViewPending;
     private Control? _titleBar;
     private Decorator? _actionsHost;
     private Decorator? _emptyHost;
@@ -107,6 +122,16 @@ public class RiceDockGroupView : TemplatedControl
         _paneHost = e.NameScope.Find<Panel>("PART_PaneHost");
         _topTabs = e.NameScope.Find<Panel>("PART_TopTabs");
         _bottomTabs = e.NameScope.Find<Panel>("PART_BottomTabs");
+        _topScroll = e.NameScope.Find<ScrollViewer>("PART_TopScroll");
+        _bottomScroll = e.NameScope.Find<ScrollViewer>("PART_BottomScroll");
+        _topHiddenButton = e.NameScope.Find<Button>("PART_TopHiddenTabs");
+        _bottomHiddenButton = e.NameScope.Find<Button>("PART_BottomHiddenTabs");
+        WireStrip(_topTabs, _topScroll, _topHiddenButton);
+        WireStrip(_bottomTabs, _bottomScroll, _bottomHiddenButton);
+        if (e.NameScope.Find<Control>("PART_BottomTabsHost") is { } bottomHost)
+            bottomHost.ContextRequested += OnTabStripContextRequested;
+        if (e.NameScope.Find<Control>("PART_Busy") is { } busy)
+            AutomationProperties.SetName(busy, RiceStrings.DockBusy);
         _titleBar = e.NameScope.Find<Control>("PART_TitleBar");
         _actionsHost = e.NameScope.Find<Decorator>("PART_TitleActions");
         _emptyHost = e.NameScope.Find<Decorator>("PART_Empty");
@@ -126,6 +151,37 @@ public class RiceDockGroupView : TemplatedControl
         AutomationProperties.SetName(button, tip);
         if (action is not null)
             button.Click += (_, _) => action();
+    }
+
+    private void WireStrip(Panel? strip, ScrollViewer? scroll, Button? hiddenButton)
+    {
+        if (strip is not null)
+        {
+            AutomationProperties.SetName(strip, RiceStrings.DockTabs);
+            AutomationProperties.SetControlTypeOverride(strip, AutomationControlType.Tab);
+            AutomationProperties.SetAccessibilityView(strip, AccessibilityView.Control);
+        }
+        if (scroll is not null)
+        {
+            scroll.AddHandler(PointerWheelChangedEvent, OnStripWheel, RoutingStrategies.Tunnel);
+            scroll.ScrollChanged += (_, _) => UpdateHiddenTabsButtons();
+        }
+        if (hiddenButton is not null)
+        {
+            ToolTip.SetTip(hiddenButton, RiceStrings.DockHiddenTabs);
+            AutomationProperties.SetName(hiddenButton, RiceStrings.DockHiddenTabs);
+            hiddenButton.Click += (_, _) => ShowHiddenTabs(hiddenButton);
+        }
+    }
+
+    // The wheel scrolls a row of tabs sideways, as there is nothing to scroll up and down.
+    private static void OnStripWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer scroll || e.Delta.Y == 0 || scroll.Extent.Width <= scroll.Viewport.Width)
+            return;
+        var most = scroll.Extent.Width - scroll.Viewport.Width;
+        scroll.Offset = scroll.Offset.WithX(Math.Clamp(scroll.Offset.X - (e.Delta.Y * WheelStep), 0, most));
+        e.Handled = true;
     }
 
     private void OnPinClick()
@@ -161,15 +217,22 @@ public class RiceDockGroupView : TemplatedControl
         }
 
         var strip = Node.IsDocument ? _topTabs : _bottomTabs;
+        var showTabs = Node.IsDocument || Node.Panes.Count > 1
+                       || (Layout.AlwaysShowToolTabs && Mode != ViewMode.Flyout && Node.Panes.Count > 0);
         _topTabs?.Children.Clear();
         _bottomTabs?.Children.Clear();
-        if (strip is not null && (Node.IsDocument || Node.Panes.Count > 1))
+        if (strip is not null && showTabs)
         {
             foreach (var pane in Node.Panes)
-                strip.Children.Add(new RiceDockTab(pane, Node.IsDocument, pane == selected));
+                strip.Children.Add(new RiceDockTab(this, pane, Node.IsDocument, pane == selected));
         }
-        PseudoClasses.Set(":has-tabs", !Node.IsDocument && Node.Panes.Count > 1);
+        PseudoClasses.Set(":has-tabs", !Node.IsDocument && showTabs);
         PseudoClasses.Set(":empty", Node.Panes.Count == 0);
+        PseudoClasses.Set(":busy", selected?.IsBusy == true);
+        PseudoClasses.Set(":maximized", Layout.MaximizedGroup == Node);
+        if (Mode != ViewMode.Flyout && !Node.IsDocument && selected is not null)
+            AutomationProperties.SetName(this, RiceDockTab.HeaderText(selected.Header));
+        BringSelectedTabIntoView();
 
         Title = selected?.Header;
         TitleIcon = selected?.Icon;
@@ -178,6 +241,218 @@ public class RiceDockGroupView : TemplatedControl
         Place(_emptyHost, Node.Panes.Count == 0 ? EmptyContent : null);
         CanClose = selected?.CanClose == true;
         CanCollapse = !Node.IsDocument && Mode != ViewMode.Floating && Node.Panes.Count > 0 && Node.Panes.All(p => p.CanCollapse);
+    }
+
+    // After the next layout pass: the selected tab scrolled into sight, and the hidden tabs button shown or not.
+    private void BringSelectedTabIntoView()
+    {
+        if (_bringIntoViewPending)
+            return;
+        _bringIntoViewPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _bringIntoViewPending = false;
+            if (TabStrip?.Children.OfType<RiceDockTab>().FirstOrDefault(t => t.IsSelected) is { } tab && tab.IsAttachedToVisualTree())
+                tab.BringIntoView();
+            UpdateHiddenTabsButtons();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private ScrollViewer? TabScroll => Node.IsDocument ? _topScroll : _bottomScroll;
+
+    private Button? HiddenTabsButton => Node.IsDocument ? _topHiddenButton : _bottomHiddenButton;
+
+    /// <summary>The panes whose tabs are not wholly in sight in a row of tabs short of room, in their order.</summary>
+    internal IReadOnlyList<RiceDockPane> HiddenTabs()
+    {
+        if (TabStrip is not { } strip || TabScroll is not { } scroll || scroll.Viewport.Width <= 0)
+            return [];
+        var hidden = new List<RiceDockPane>();
+        foreach (var tab in strip.Children.OfType<RiceDockTab>())
+        {
+            if (tab.TranslatePoint(default, scroll) is not { } at)
+                continue;
+            if (at.X < -0.5 || at.X + tab.Bounds.Width > scroll.Viewport.Width + 0.5)
+                hidden.Add(tab.Pane);
+        }
+        return hidden;
+    }
+
+    private void UpdateHiddenTabsButtons()
+    {
+        if (_topHiddenButton is not null)
+            _topHiddenButton.IsVisible = Node.IsDocument && HiddenTabs().Count > 0;
+        if (_bottomHiddenButton is not null)
+            _bottomHiddenButton.IsVisible = !Node.IsDocument && HiddenTabs().Count > 0;
+    }
+
+    /// <summary>The open list of hidden tabs (for tests).</summary>
+    internal Flyout? HiddenTabsFlyout { get; private set; }
+
+    internal TextBox? HiddenTabsFilter { get; private set; }
+
+    internal ListBox? HiddenTabsList { get; private set; }
+
+    /// <summary>
+    /// Lists the tabs out of sight under the hidden tabs button: icon, header and tooltip, in their order. Typing
+    /// filters them by their header, Up and Down move, Enter or a click shows the chosen one, Escape closes the list.
+    /// </summary>
+    internal void ShowHiddenTabs(Control? anchor = null)
+    {
+        var hidden = HiddenTabs();
+        anchor ??= HiddenTabsButton;
+        if (hidden.Count == 0 || anchor is null)
+            return;
+        var filter = new TextBox { PlaceholderText = RiceStrings.DockHiddenTabsFilter, Margin = new Thickness(0, 0, 0, 6) };
+        AutomationProperties.SetName(filter, RiceStrings.DockHiddenTabsFilter);
+        var list = new ListBox { MaxHeight = 360, SelectionMode = SelectionMode.Single };
+        AutomationProperties.SetName(list, RiceStrings.DockHiddenTabs);
+        var none = new TextBlock { Text = RiceStrings.DockNoTabsFound, Margin = new Thickness(8, 4), IsVisible = false, Opacity = 0.7 };
+        var panel = new DockPanel { MinWidth = 240, MaxWidth = 420 };
+        DockPanel.SetDock(filter, Dock.Top);
+        DockPanel.SetDock(none, Dock.Top);
+        panel.Children.Add(filter);
+        panel.Children.Add(none);
+        panel.Children.Add(list);
+        var flyout = new Flyout { Content = panel, Placement = PlacementMode.BottomEdgeAlignedRight };
+
+        void Fill()
+        {
+            var text = filter.Text?.Trim() ?? string.Empty;
+            list.ItemsSource = hidden
+                .Where(p => text.Length == 0 || RiceDockTab.HeaderText(p.Header).Contains(text, StringComparison.CurrentCultureIgnoreCase))
+                .Select(HiddenTabRow)
+                .ToList();
+            list.SelectedIndex = list.ItemCount > 0 ? 0 : -1;
+            none.IsVisible = list.ItemCount == 0;
+        }
+
+        void Choose()
+        {
+            if (list.SelectedItem is not ListBoxItem { Tag: RiceDockPane pane })
+                return;
+            flyout.Hide();
+            Layout.ActivatePane(pane);
+        }
+
+        // Every change of the text at once (TextChanged comes later, from the dispatcher).
+        filter.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty)
+                Fill();
+        };
+        panel.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            switch (e.Key)
+            {
+                case Key.Down when list.ItemCount > 0:
+                    list.SelectedIndex = Math.Min(list.SelectedIndex + 1, list.ItemCount - 1);
+                    break;
+                case Key.Up when list.ItemCount > 0:
+                    list.SelectedIndex = Math.Max(list.SelectedIndex - 1, 0);
+                    break;
+                case Key.Enter:
+                    Choose();
+                    break;
+                case Key.Escape:
+                    flyout.Hide();
+                    break;
+                default:
+                    return;
+            }
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+        list.AddHandler(PointerReleasedEvent, (_, _) => Choose(), handledEventsToo: true);
+        flyout.Opened += (_, _) => filter.Focus();
+        flyout.Closed += (_, _) =>
+        {
+            if (HiddenTabsFlyout == flyout)
+                (HiddenTabsFlyout, HiddenTabsFilter, HiddenTabsList) = (null, null, null);
+        };
+        Fill();
+        (HiddenTabsFlyout, HiddenTabsFilter, HiddenTabsList) = (flyout, filter, list);
+        flyout.ShowAt(anchor);
+    }
+
+    private static ListBoxItem HiddenTabRow(RiceDockPane pane)
+    {
+        var header = RiceDockTab.HeaderText(pane.Header);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        if (pane.Icon is not null)
+            row.Children.Add(new RiceIconPresenter { Content = pane.Icon, Width = 14, Height = 14, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(words, 1);
+        words.Children.Add(new TextBlock { Text = header, TextTrimming = global::Avalonia.Media.TextTrimming.CharacterEllipsis });
+        if (ToolTip.GetTip(pane) is string tip && !string.IsNullOrWhiteSpace(tip))
+            words.Children.Add(new TextBlock { Text = tip, FontSize = 11, Opacity = 0.7, TextTrimming = global::Avalonia.Media.TextTrimming.CharacterEllipsis });
+        row.Children.Add(words);
+        var item = new ListBoxItem { Content = row, Tag = pane };
+        AutomationProperties.SetName(item, header);
+        return item;
+    }
+
+    /// <summary>Gives the keyboard focus to a pane's tab.</summary>
+    internal void FocusTab(RiceDockPane pane)
+    {
+        if (TabStrip?.Children.OfType<RiceDockTab>().FirstOrDefault(t => t.Pane == pane) is { } tab)
+            tab.Focus(NavigationMethod.Directional);
+    }
+
+    /// <summary>
+    /// Shows the tab <paramref name="step"/> places along from a pane's (round the row), or the first
+    /// (<see cref="int.MinValue"/>) or the last (<see cref="int.MaxValue"/>), and gives it the focus.
+    /// </summary>
+    internal void FocusNextTab(RiceDockPane pane, int step)
+    {
+        var count = Node.Panes.Count;
+        var index = Node.Panes.IndexOf(pane);
+        if (count == 0 || index < 0)
+            return;
+        var next = step switch
+        {
+            int.MinValue => 0,
+            int.MaxValue => count - 1,
+            _ => (((index + step) % count) + count) % count,
+        };
+        Layout.ActivatePane(Node.Panes[next]);
+        FocusTab(Node.Panes[next]);
+    }
+
+    /// <summary>Closes a pane from its tab; the focus goes to the tab shown next.</summary>
+    internal void CloseTab(RiceDockPane pane)
+    {
+        if (Layout.ClosePane(pane) && Node.Selected is { } next)
+            FocusTab(next);
+    }
+
+    // A right click on the tool tabs' row (not on a tab) lists the closed panes of this side.
+    private void OnTabStripContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.Handled || sender is not Control host || (e.Source as Visual)?.FindAncestorOfType<RiceDockTab>(includeSelf: true) is not null)
+            return;
+        var menu = new MenuFlyout();
+        AddClosedPanes(menu);
+        if (menu.Items.Count == 0)
+            return;
+        menu.ShowAt(host, showAtPointer: true);
+        e.Handled = true;
+    }
+
+    // "Closed windows" and a Show item for each closed pane that was last on this group's side.
+    private void AddClosedPanes(MenuFlyout menu)
+    {
+        var closed = Layout.ClosedPanesNear(Node);
+        if (closed.Count == 0)
+            return;
+        if (menu.Items.Count > 0)
+            menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Header = RiceStrings.DockClosedPanes, IsEnabled = false });
+        foreach (var pane in closed)
+        {
+            var item = new MenuItem { Header = string.Format(RiceStrings.DockShowPane, RiceDockTab.HeaderText(pane.Header)) };
+            item.Click += (_, _) => Layout.ShowPane(pane);
+            menu.Items.Add(item);
+        }
     }
 
     private static void Place(Decorator? host, object? content)
@@ -232,8 +507,15 @@ public class RiceDockGroupView : TemplatedControl
             Item(RiceStrings.DockAsDocument, all.All(p => p.CanMove), () => Layout.DockAsDocuments(all));
         if (Mode == ViewMode.Docked && !Node.IsDocument)
             Item(RiceStrings.DockAutoHide, CanCollapse, () => Layout.AutoHideGroup(Node));
+        if (Mode == ViewMode.Docked)
+        {
+            var maximized = Layout.MaximizedGroup == Node;
+            Item(maximized ? RiceStrings.DockRestore : RiceStrings.DockMaximize, all.Count > 0, () => Layout.ToggleMaximized(Node));
+        }
         menu.Items.Add(new Separator());
         Item(RiceStrings.DockClose, selected?.CanClose == true, () => { if (selected is not null) Layout.ClosePane(selected); });
+        if (!Node.IsDocument)
+            AddClosedPanes(menu);
         menu.ShowAt(anchor);
     }
 
@@ -266,9 +548,12 @@ public class RiceDockGroupView : TemplatedControl
 
         if (e.ClickCount == 2 && onTitle)
         {
-            // Double click on the title floats the group, or docks a floating one again.
+            // Double click on the title maximizes the group (MaximizeOnTitleDoubleClick) or floats it, and docks a
+            // floating one again.
             var all = Node.Panes.ToList();
-            if (Mode == ViewMode.Docked && all.All(p => p.CanFloat))
+            if (Mode == ViewMode.Docked && Layout.MaximizeOnTitleDoubleClick)
+                Layout.ToggleMaximized(Node);
+            else if (Mode == ViewMode.Docked && all.All(p => p.CanFloat))
                 Layout.FloatPanes(all, null);
             else if (Mode == ViewMode.Floating)
                 Layout.DockBack(all);

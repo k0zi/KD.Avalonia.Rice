@@ -10,6 +10,7 @@
     <Project Path="tools/KD.Avalonia.Rice.ThemeEditor/KD.Avalonia.Rice.ThemeEditor.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/KD.Avalonia.Rice.Headless.Tests/KD.Avalonia.Rice.Headless.Tests.csproj" />
     <Project Path="tests/KD.Avalonia.Rice.Tests/KD.Avalonia.Rice.Tests.csproj" />
   </Folder>
 </Solution>

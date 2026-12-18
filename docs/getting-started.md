@@ -60,6 +60,7 @@
 | `AnimateWindowBackground` | `false` | Lets the colors of `Gradient` windows drift slowly. |
 | `FontFamily` | Avalonia's default | Font of the whole UI: a system font name (`"Cantarell"`) or a font the app ships (`"avares://MyApp/Assets/Fonts#Nunito"`). Falls back to Avalonia's default when it is not available. See [Font](theme-selector.md#font). |
 | `AllowFontChoice` | `true` | Lets the user replace the font with any installed font (`FontSelector`, `ThemeDialog`). `false` always uses `FontFamily`. |
+| `FollowSystemHighContrast` | `true` | Shows the High Contrast theme while the operating system asks for high contrast, whatever theme is chosen; the chosen theme comes back when it stops. |
 
 `RiceAppInfo`:
 
@@ -74,12 +75,17 @@
 ## Themes
 
 Built-in themes (`BuiltInThemes`): Ubuntu, Fedora, Manjaro, openSUSE, Nord, Solarized, Dracula, Gruvbox, Catppuccin,
-Windows 11 – each with a light and a dark variant.
+Windows 11 and High Contrast – each with a light and a dark variant.
 
 - **Light / dark** follows the system on startup. The title bar's light bulb button switches it for the session only
   (not saved). From code: `ThemeManager.Instance.ToggleVariant()`, or set `Application.RequestedThemeVariant`.
 - **Theme**: `ThemeManager.Instance.CurrentTheme` (or `SetTheme("nord")`). It is saved when the app supports more than
   one theme. Let the user choose with the [ThemeSelector / ThemeDialog](theme-selector.md).
+- **High contrast**: `BuiltInThemes.HighContrast` is black on white and white on black, every text color at least 7:1
+  against its ground (WCAG 2.2 AAA), with strong borders and no color blobs. While the operating system asks for high
+  contrast (`IsHighContrastRequested`), its colors are shown whatever theme is chosen (`ActiveTheme`); the choice
+  itself (`CurrentTheme`) is kept and saved as before, and comes back when the system stops asking. Only the colors
+  change: layout and fonts stay. Turn it off with `RiceOptions.FollowSystemHighContrast = false`.
 - `ThemeManager.Instance` implements `INotifyPropertyChanged`: `CurrentTheme` notifies on every change, `IsDark` when
   it is switched with `ToggleVariant()` (for system changes use `Application.ActualThemeVariantChanged`).
 
@@ -122,11 +128,13 @@ The current theme is exposed as resources; use them with `DynamicResource` so th
 | `RiceBackdropBrush` | Dark translucent layer that dims the window behind a popup (command palette) |
 | `RiceTrackBrush` | Recessed strips: tab strip, segmented control, property grid description |
 | `RiceHoverBrush`, `RiceSelectedRowBrush` | Row under the pointer, selected row (lists, property grid, command palette) |
+| `RiceTextHighlightBrush`, `RiceTextCurrentHighlightBrush` | Found text in a [Markdown view](rice-markdown.md) (`HighlightText`) and its current place |
 | `RiceHoverStrongBrush` | Pressed state of flat buttons on any background (title bar buttons) |
 | `RiceGradientChromeBrush`, `RiceGradientSurfaceBrush`, `RiceGradientBorderBrush` | Translucent side menu, surface and outline colors of [gradient windows](rice-window.md#gradient-background) |
 | `RiceGradient1Color`, `RiceGradient2Color`, `RiceGradient3Color` | Colors (not brushes) of the blobs of [gradient windows](rice-window.md#gradient-background) |
 | `RiceSkeletonBrush`, `RiceSkeletonHighlightBrush` | Loading placeholders and the band sweeping over them |
 | `RiceDiffAddedBrush`, `RiceDiffRemovedBrush`, `RiceDiffAddedWordBrush`, `RiceDiffRemovedWordBrush`, `RiceDiffAddedMarkBrush`, `RiceDiffRemovedMarkBrush`, `RiceDiffEmptyBrush` | Added / removed lines and words of the [diff view](rice-diff.md) |
+| `RiceCodeKeywordBrush`, `RiceCodeTypeBrush`, `RiceCodeStringBrush`, … (`RiceCode{Classification}Brush`), `RiceCodeErrorBrush`, `RiceCodeWarningBrush`, `RiceCodeInfoBrush`, `RiceCodeMatchBrush` | Syntax colors and decorations of the [code controls](rice-code-view.md) |
 | `RiceSchedulerGridBrush`, `RiceSchedulerOffHoursBrush`, `RiceSchedulerTodayBrush`, `RiceSchedulerNowBrush` | Half hour lines, hours outside the working day, today, the current time of the [scheduler](rice-scheduler.md) |
 
 ```xml

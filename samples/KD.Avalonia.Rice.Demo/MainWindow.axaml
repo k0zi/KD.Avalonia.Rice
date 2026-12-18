@@ -24,6 +24,7 @@
         <rice:RiceSideMenuItem Name="GroupBoxItem" Icon="{x:Static icons:MaterialIconKind.SelectGroup}" Header="Group box" />
       </rice:RiceSideMenuItem>
       <rice:RiceSideMenuItem Name="ChatItem" Icon="💬" Header="Chat" />
+      <rice:RiceSideMenuItem Name="AiChatItem" Icon="{x:Static icons:MaterialIconKind.CreationOutline}" Header="AI chat" />
       <rice:RiceSideMenuItem Name="ProgressItem" Icon="{x:Static icons:MaterialIconKind.ProgressClock}" Header="Progress" />
       <rice:RiceSideMenuItem Name="UmlItem" Icon="{x:Static icons:MaterialIconKind.SitemapOutline}" Header="UML" />
       <rice:RiceSideMenuItem Name="MarkdownItem" Icon="{x:Static icons:MaterialIconKind.LanguageMarkdownOutline}" Header="Markdown" />
@@ -40,6 +41,7 @@
         <rice:RiceSideMenuItem Name="TimelineItem" Icon="{x:Static icons:MaterialIconKind.TimelineClockOutline}" Header="Timeline" />
         <rice:RiceSideMenuItem Name="KanbanItem" Icon="{x:Static icons:MaterialIconKind.ViewColumnOutline}" Header="Kanban board" />
         <rice:RiceSideMenuItem Name="CodeEditorItem" Icon="{x:Static icons:MaterialIconKind.CodeBraces}" Header="Code editor" />
+        <rice:RiceSideMenuItem Name="CodeViewItem" Icon="{x:Static icons:MaterialIconKind.CodeTags}" Header="Code view" />
         <rice:RiceSideMenuItem Name="DockLayoutItem" Icon="{x:Static icons:MaterialIconKind.ViewQuiltOutline}" Header="Dock layout" />
         <rice:RiceSideMenuItem Name="SchedulerItem" Icon="{x:Static icons:MaterialIconKind.CalendarMonthOutline}" Header="Calendar" />
         <rice:RiceSideMenuItem Name="DiffItem" Icon="{x:Static icons:MaterialIconKind.FileCompare}" Header="Diff" />

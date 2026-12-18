@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using KD.Avalonia.Rice.Controls.Code;
 
 namespace KD.Avalonia.Rice.Controls;
 
@@ -11,12 +12,21 @@ namespace KD.Avalonia.Rice.Controls;
 /// <c>mermaid</c>), line numbers, the caret's line highlighted, and editor keys: Tab / Shift+Tab indent and outdent
 /// (the selected lines too), Enter keeps the indentation, Backspace in the indentation goes back a tab stop, Ctrl+/
 /// comments the lines out. Bind <c>Text</c> as usual; every command is one undo step (Ctrl+Z).
-/// Meant for snippets, configuration and scripts up to a few thousand lines: the whole text is colored again on every change.
+/// The colors come from a <see cref="CodeDecorator"/>: <see cref="Decorator"/>, else the one of <see cref="Language"/>
+/// (<see cref="CodeDecorators"/>); <see cref="Decorations"/> marks ranges (errors, search hits) with a tool tip.
+/// Meant for snippets, configuration and scripts up to a few thousand lines: a line based decorator colors only the
+/// changed lines again, the built in one the whole text.
 /// </summary>
 public class RiceCodeEditor : TextBox
 {
     public static readonly StyledProperty<string?> LanguageProperty =
         RiceCodeTextPresenter.LanguageProperty.AddOwner<RiceCodeEditor>();
+
+    public static readonly StyledProperty<CodeDecorator?> DecoratorProperty =
+        RiceCodeTextPresenter.DecoratorProperty.AddOwner<RiceCodeEditor>();
+
+    public static readonly StyledProperty<IReadOnlyList<CodeDecoration>?> DecorationsProperty =
+        RiceCodeTextPresenter.DecorationsProperty.AddOwner<RiceCodeEditor>();
 
     public static readonly StyledProperty<bool> ShowLineNumbersProperty =
         AvaloniaProperty.Register<RiceCodeEditor, bool>(nameof(ShowLineNumbers), true);
@@ -37,8 +47,11 @@ public class RiceCodeEditor : TextBox
     public static readonly StyledProperty<string?> LineCommentProperty =
         AvaloniaProperty.Register<RiceCodeEditor, string?>(nameof(LineComment));
 
+    private RiceCodeTextPresenter? _presenter;
     private RiceCodeGutter? _gutter;
     private RiceCodeLineHighlight? _lineHighlight;
+    private RiceCodeDecorationLayer? _underText;
+    private RiceCodeDecorationLayer? _overText;
     private ScrollViewer? _scrollViewer;
 
     /// <summary>The language of the code, as in a Markdown info string; null or unknown: plain text.</summary>
@@ -46,6 +59,20 @@ public class RiceCodeEditor : TextBox
     {
         get => GetValue(LanguageProperty);
         set => SetValue(LanguageProperty, value);
+    }
+
+    /// <summary>Colors the code instead of the decorator of <see cref="Language"/>.</summary>
+    public CodeDecorator? Decorator
+    {
+        get => GetValue(DecoratorProperty);
+        set => SetValue(DecoratorProperty, value);
+    }
+
+    /// <summary>Ranges to mark, counted from the start of the text; their <c>ToolTip</c> shows under the pointer.</summary>
+    public IReadOnlyList<CodeDecoration>? Decorations
+    {
+        get => GetValue(DecorationsProperty);
+        set => SetValue(DecorationsProperty, value);
     }
 
     public bool ShowLineNumbers
@@ -94,19 +121,43 @@ public class RiceCodeEditor : TextBox
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        var presenter = e.NameScope.Find<RiceCodeTextPresenter>("PART_TextPresenter");
+        var presenter = _presenter = e.NameScope.Find<RiceCodeTextPresenter>("PART_TextPresenter");
         _gutter?.Presenter = null;
         _lineHighlight?.Presenter = null;
         _scrollViewer?.ScrollChanged -= OnScrollChanged;
         _gutter = e.NameScope.Find<RiceCodeGutter>("PART_Gutter");
         _lineHighlight = e.NameScope.Find<RiceCodeLineHighlight>("PART_LineHighlight");
         _scrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
+        _underText?.Presenter = null;
+        _overText?.Presenter = null;
+        _underText = e.NameScope.Find<RiceCodeDecorationLayer>("PART_UnderText");
+        _overText = e.NameScope.Find<RiceCodeDecorationLayer>("PART_OverText");
+        _underText?.Presenter = presenter;
+        _overText?.Presenter = presenter;
         _gutter?.Presenter = presenter;
         _lineHighlight?.Presenter = presenter;
         _scrollViewer?.ScrollChanged += OnScrollChanged;
     }
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e) => _gutter?.InvalidateVisual();
+
+    public RiceCodeEditor()
+    {
+        // The text box handles the pointer (selection); the tool tips look at it anyway.
+        AddHandler(PointerMovedEvent, OnTextPointerMoved, handledEventsToo: true);
+    }
+
+    private void OnTextPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_presenter is { } presenter)
+            CodeToolTips.Update(this, presenter.TextLayout, e.GetPosition(presenter), presenter.DecorationAt);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        CodeToolTips.Clear(this);
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

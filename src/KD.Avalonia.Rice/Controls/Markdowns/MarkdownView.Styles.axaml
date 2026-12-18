@@ -1,0 +1,12 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The wrap toggle of Markdown code blocks (MarkdownView.ShowCodeWrapButton): flat like the copy button beside it,
+       a soft accent tint when on instead of Fluent's filled accent. -->
+  <Style Selector="ToggleButton.rice-markdown-wrap:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource RiceHoverBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.rice-markdown-wrap:checked /template/ ContentPresenter#PART_ContentPresenter,
+                   ToggleButton.rice-markdown-wrap:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource RiceSelectedRowBrush}" />
+  </Style>
+</Styles>

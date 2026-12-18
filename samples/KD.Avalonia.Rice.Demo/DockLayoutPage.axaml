@@ -19,9 +19,20 @@
         </Button>
         <Button Name="NewDocumentButton" Content="New document" />
         <Button Name="ResetButton" Content="Reset the layout" />
+        <Button Name="BuildButton" Content="Build (busy output)" />
         <TextBlock Name="LayoutInfo" VerticalAlignment="Center" FontSize="12"
                    Foreground="{DynamicResource RiceForegroundMutedBrush}" />
       </StackPanel>
+      <WrapPanel Orientation="Horizontal">
+        <CheckBox Content="Titled tabs" Margin="0,0,16,0"
+                  IsChecked="{Binding #Layout.AlwaysShowToolTabs}" />
+        <CheckBox Content="Slide out auto hidden panes on hover" Margin="0,0,16,0"
+                  IsChecked="{Binding #Layout.OpenAutoHiddenOnHover}" />
+        <CheckBox Content="Keep closed tool windows on their strip" Margin="0,0,16,0"
+                  IsChecked="{Binding #Layout.KeepClosedPanesOnStrip}" />
+        <CheckBox Content="Double click a title to maximize"
+                  IsChecked="{Binding #Layout.MaximizeOnTitleDoubleClick}" />
+      </WrapPanel>
     </StackPanel>
 
     <rice:RiceDockLayout Name="Layout" LayoutKey="demo-dock-layout-v2" CornerRadius="8">

@@ -116,4 +116,64 @@ public class DiffTests
         Assert.Empty(old);
         Assert.Empty(@new);
     }
+
+    [Fact]
+    public void Lines_of_one_side_are_joined_in_either_order_and_cut_to_the_text()
+    {
+        var document = DiffDocument.Compute("a\nb\nc", "a\nB\nc\nd");
+
+        Assert.Equal("b\nc", document.LinesText(DiffSide.Old, 2, 3));
+        Assert.Equal("B\nc", document.LinesText(DiffSide.New, 3, 2));
+        Assert.Equal("c\nd", document.LinesText(DiffSide.New, 3, 9));
+        Assert.Equal("", document.LinesText(DiffSide.Old, 5, 6));
+    }
+
+    [Fact]
+    public void A_click_on_a_number_gives_its_line_and_shift_click_a_range_of_the_same_side()
+    {
+        var view = new RiceDiffView { OldText = "one\ntwo\nthree", NewText = "one\n2\nthree\nfour", AllowLineClick = true };
+        var raised = new List<DiffLineClickedEventArgs>();
+        view.LineClicked += (_, e) => raised.Add(e);
+
+        var single = view.ClickLine(DiffSide.New, 2);
+        Assert.Equal((DiffSide.New, 2, 2, "2", "2"), (single!.Side, single.FirstLine, single.LastLine, single.Lines, single.Text));
+        var range = view.ClickLine(DiffSide.New, 4, extend: true);
+        Assert.Equal((2, 4, "2-4", "2\nthree\nfour"), (range!.FirstLine, range.LastLine, range.Lines, range.Text));
+        Assert.Equal((DiffSide.New, 2, 4), view.SelectedLines);
+        // From the same anchor the range turns around; another side starts anew.
+        Assert.Equal("1-2", view.ClickLine(DiffSide.New, 1, extend: true)!.Lines);
+        Assert.Equal("3", view.ClickLine(DiffSide.Old, 3, extend: true)!.Lines);
+        Assert.Null(view.ClickLine(DiffSide.Old, 4));
+        Assert.Equal(4, raised.Count);
+
+        view.NewText = "other";
+        Assert.Null(view.SelectedLines);
+    }
+
+    [Theory]
+    // Side by side, 400 wide, numbers 30 wide (+16 for the sign): the left half is the old text.
+    [InlineData(true, DiffRowKind.Changed, 5.0, DiffSide.Old, 7)]
+    [InlineData(true, DiffRowKind.Changed, 40.0, DiffSide.Old, 7)]
+    [InlineData(true, DiffRowKind.Changed, 210.0, DiffSide.New, 8)]
+    [InlineData(true, DiffRowKind.Changed, 100.0, null, 0)]
+    [InlineData(true, DiffRowKind.Added, 5.0, null, 0)]
+    // Inline: two number columns; a removed row has only the old number, in either column.
+    [InlineData(false, DiffRowKind.Unchanged, 5.0, DiffSide.Old, 7)]
+    [InlineData(false, DiffRowKind.Unchanged, 35.0, DiffSide.New, 8)]
+    [InlineData(false, DiffRowKind.Removed, 35.0, DiffSide.Old, 7)]
+    [InlineData(false, DiffRowKind.Unchanged, 90.0, null, 0)]
+    [InlineData(false, DiffRowKind.Fold, 5.0, null, 0)]
+    public void A_click_hits_the_number_of_its_column(bool sideBySide, DiffRowKind kind, double x, DiffSide? side, int number)
+    {
+        var row = new DiffRow
+        {
+            Kind = kind,
+            OldNumber = kind == DiffRowKind.Added ? null : 7,
+            NewNumber = kind == DiffRowKind.Removed ? null : 8,
+        };
+
+        var hit = RiceDiffRowView.HitNumber(row, sideBySide, 400, 30, x);
+
+        Assert.Equal(side is null ? null : (side.Value, number), hit);
+    }
 }

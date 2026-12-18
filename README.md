@@ -8,17 +8,19 @@
 
 Avalonia 12 library: frameless `RiceWindow` with a custom title bar and a soft gradient background in the shades of the
 accent, and Linux distro inspired themes (Ubuntu, Fedora, Manjaro, openSUSE, Nord, Solarized, Dracula, Gruvbox,
-Catppuccin) plus a Windows 11 theme – each with light and dark variants.
+Catppuccin) plus a Windows 11 theme and a High Contrast theme (WCAG AAA, shown while the system asks for high
+contrast) – each with light and dark variants.
 
 Controls that follow the theme: side menu with sub items (`RiceSideMenu`), a VS Code / JetBrains like icon-only
 activity bar (`RiceActivityBar`), card (`RiceCard`), group box
-(`RiceGroupBox`), chat (`RiceChat`), progress ring and bar (`RiceProgressRing`, `RiceProgressBar`), busy spinner (`RiceSpinner`), loading overlay (`RiceLoadingOverlay`), a startup splash screen with name, version and loading progress (`RiceSplashScreen`), a theme
+(`RiceGroupBox`), chat (`RiceChat`), an AI assistant chat with streamed answers, tool calls, permission questions and model / effort / permission mode selectors (`RiceAiChat`), progress ring and bar (`RiceProgressRing`, `RiceProgressBar`), busy spinner (`RiceSpinner`), loading overlay (`RiceLoadingOverlay`), a startup splash screen with name, version and loading progress (`RiceSplashScreen`), a theme
 selector (`ThemeSelector`, `ThemeDialog`), font selector (`FontSelector`), info bar (`RiceInfoBar`), empty state (`RiceEmptyState`), skeleton
 placeholders (`RiceSkeleton`), breadcrumb (`RiceBreadcrumb`), segmented control (`RiceSegmentedControl`), tabs with close
 buttons and drag to reorder (`RiceTabView`), an Office like ribbon (`RiceRibbon`), a Ctrl+Shift+P command palette (`RiceCommandPalette`), a property grid
 (`RicePropertyGrid`), an activity timeline (`RiceTimeline`), a kanban board with drag and drop (`RiceKanbanBoard`), a light
-code editor with syntax colors and line numbers (`RiceCodeEditor`), Visual Studio like docking of tool windows and
-documents with drag and drop, floating windows and auto hide (`RiceDockLayout`), a calendar with month, week and day views (`RiceScheduler`), a diff view of two
+code editor with syntax colors and line numbers (`RiceCodeEditor`), a read only code view with squiggles, search hits and
+tool tips (`RiceCodeView`, colored by code decorators of your own or the built in ones), Visual Studio like docking of tool windows and
+documents with drag and drop, floating windows, auto hide, maximize, busy panes and a list of the tabs out of sight (`RiceDockLayout`), a calendar with month, week and day views (`RiceScheduler`), a diff view of two
 texts (`RiceDiffView`), UML diagrams of all 14 types (`UmlDiagramView`, read from and written to
 PlantUML), dialogs with the system icons (`RiceDialog`), toast notifications (`RiceToast`), a Markdown view with syntax colored code and Mermaid diagrams (`MarkdownView`, `MermaidView`) and 23 chart
 controls (column, bar, line, area, pie, donut, radar, scatter, bubble, heatmap, funnel, treemap, waterfall, gantt, gauge, …).
@@ -42,6 +44,7 @@ The same page (standard Avalonia controls) in a few of the built-in themes, ligh
 | Gruvbox | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-gruvbox-light.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-gruvbox-light.png" alt="Gruvbox light" width="360" /></a> | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-gruvbox-dark.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-gruvbox-dark.png" alt="Gruvbox dark" width="360" /></a> |
 | Catppuccin | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-catppuccin-light.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-catppuccin-light.png" alt="Catppuccin light" width="360" /></a> | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-catppuccin-dark.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-catppuccin-dark.png" alt="Catppuccin dark" width="360" /></a> |
 | Windows 11 | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-windows11-light.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-windows11-light.png" alt="Windows 11 light" width="360" /></a> | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-windows11-dark.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-windows11-dark.png" alt="Windows 11 dark" width="360" /></a> |
+| High Contrast | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-high-contrast-light.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-high-contrast-light.png" alt="High Contrast light" width="360" /></a> | <a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-high-contrast-dark.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/theme-high-contrast-dark.png" alt="High Contrast dark" width="360" /></a> |
 
 ### Controls
 
@@ -87,6 +90,14 @@ The side menu (`RiceSideMenu`) and the title bar of `RiceWindow` are on every sc
   <tr>
     <td width="50%" valign="top"><b><a href="docs/rice-markdown.md">Markdown</a></b><br /><code>MarkdownView</code>, <code>MermaidView</code><br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/markdown.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/markdown.png" alt="Markdown" width="400" /></a></td>
     <td width="50%" valign="top"><b><a href="docs/rice-charts.md">Charts</a></b><br />23 chart controls<br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/charts.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/charts.png" alt="Charts" width="400" /></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b><a href="docs/rice-ai-chat.md">AI chat</a></b><br /><code>RiceAiChat</code><br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/ai-chat.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/ai-chat.png" alt="AI chat" width="400" /></a></td>
+    <td width="50%" valign="top"><b><a href="docs/rice-ai-chat.md">AI chat commands</a></b><br />"/" commands and "@" mentions<br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/ai-chat-commands.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/ai-chat-commands.png" alt="AI chat commands" width="400" /></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b><a href="docs/rice-code-view.md">Code view</a></b><br /><code>RiceCodeView</code>, code decorators<br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/code-view.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/code-view.png" alt="Code view" width="400" /></a></td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 
@@ -249,6 +260,35 @@ private void OnMessageSent(object? sender, RiceChatMessageSentEventArgs e) =>
   `AutoScroll` (follows new messages while scrolled to the bottom).
 - Brushes: `RiceChatBubbleBrush`, `RiceChatOwnBubbleBrush`; texts: `RiceStrings.ChatPlaceholder`, `RiceStrings.Send`.
 
+### AI chat
+
+```xml
+<ai:RiceAiChat ItemsSource="{Binding Messages}" Models="{Binding Models}" EffortLevels="{Binding Efforts}"
+               PermissionModes="{Binding PermissionModes}" SlashCommands="{Binding Commands}"
+               PromptSubmitted="OnPromptSubmitted" StopRequested="OnStopRequested" />
+```
+
+```csharp
+private async void OnPromptSubmitted(object? sender, RiceAiPromptEventArgs e)
+{
+    Messages.Add(RiceAiMessage.FromPrompt(e.Prompt));
+    var answer = RiceAiMessage.StartAssistant(e.Prompt.Model?.Name);
+    Messages.Add(answer);
+    Chat.IsBusy = true;
+    await foreach (var delta in client.StreamAsync(e.Prompt.Text, token))   // any AI service
+        answer.AppendText(delta);                                            // from any thread
+    answer.Complete(new RiceAiUsage(inputTokens, outputTokens));
+    Chat.IsBusy = false;
+}
+```
+
+- AI assistant chat like the desktop apps of the AI services; only the user interface, the application calls its model.
+- Answers are streamed Markdown with thinking blocks, tool call cards (input, output, diff) and permission questions
+  (`await answer.RequestPermissionAsync(...)`: allow once / always allow / deny).
+- Prompt box with attachments (picker, drop, paste), model / effort / permission mode selectors, a context usage ring
+  and a stop button; "/" lists `SlashCommands`, "@" asks `MentionProvider`.
+- Copy, regenerate, edit and rating buttons, an empty state with suggested prompts. See [docs/rice-ai-chat.md](docs/rice-ai-chat.md).
+
 ### Progress ring, progress bar, spinner and loading overlay
 
 ```xml
@@ -346,7 +386,7 @@ dotnet run --project tools/KD.Avalonia.Rice.ThemeEditor
 ## Screenshots tool
 
 A development tool (not part of the package): opens the demo window headless (Skia), selects every page of the side
-menu, also shows the toasts, the command palette, the dialogs, the splash screen, the collapsed menu, the loading overlay and the skeleton,
+menu, also shows the toasts, the command palette, the dialogs, the splash screen, the AI chat (with its "/" list), the collapsed menu, the loading overlay and the skeleton,
 and saves them light and dark as PNG files, plus the theme gallery. Run it after a visual change and commit the images.
 
 ```sh
@@ -378,6 +418,13 @@ font and native dependency notices to build and publish output.
 The CommonMark/GFM test data is separately licensed under CC-BY-SA-4.0; see
 [the test data attribution](tests/KD.Avalonia.Rice.Tests/TestData/README.md).
 These test fixtures are not included in the library package.
+
+Ubuntu, Fedora, Manjaro, openSUSE, Windows 11 and the other product names used
+for the themes and in the documentation are trademarks of their respective
+owners (Canonical, Red Hat, Manjaro GmbH & Co. KG, SUSE, Microsoft, …). They
+only name the inspiration of a palette or control; this project is not
+affiliated with or endorsed by them, and it ships no logos of these products. See
+[Trademarks](THIRD_PARTY_NOTICES.md#trademarks).
 
 ## Icon
 

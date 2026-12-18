@@ -58,6 +58,10 @@ public class RiceDockPane : HeaderedContentControl
     public static readonly StyledProperty<string?> GroupProperty =
         AvaloniaProperty.Register<RiceDockPane, string?>(nameof(Group));
 
+    /// <summary>Work in progress: a small spinner on the title, the tab and the strip button.</summary>
+    public static readonly StyledProperty<bool> IsBusyProperty =
+        AvaloniaProperty.Register<RiceDockPane, bool>(nameof(IsBusy));
+
     public static readonly DirectProperty<RiceDockPane, bool> IsOpenProperty =
         AvaloniaProperty.RegisterDirect<RiceDockPane, bool>(nameof(IsOpen), o => o.IsOpen);
 
@@ -152,6 +156,16 @@ public class RiceDockPane : HeaderedContentControl
         set => SetValue(GroupProperty, value);
     }
 
+    /// <summary>
+    /// Work in progress (a build, a test run, a search): the pane shows a small spinner beside its title, on its tab
+    /// and on its button on an auto hide strip, so it can be seen while the pane is hidden behind another tab.
+    /// </summary>
+    public bool IsBusy
+    {
+        get => GetValue(IsBusyProperty);
+        set => SetValue(IsBusyProperty, value);
+    }
+
     /// <summary>The <see cref="Id"/>, else the <c>Name</c>; panes without either are not saved.</summary>
     public string? LayoutId => Id ?? Name;
 
@@ -201,7 +215,7 @@ public class RiceDockPane : HeaderedContentControl
         if (change.Property == IsCollapsedProperty)
             layout.OnPaneCollapsedChanged(this);
         else if (change.Property == HeaderProperty || change.Property == IconProperty || change.Property == HeaderActionsProperty
-                 || change.Property == CanCloseProperty || change.Property == CanCollapseProperty)
+                 || change.Property == CanCloseProperty || change.Property == CanCollapseProperty || change.Property == IsBusyProperty)
             layout.OnPaneChromeChanged(this);
         else if (change.Property == SizeProperty)
             layout.OnLayoutChanged();

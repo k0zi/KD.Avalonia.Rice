@@ -63,6 +63,48 @@ A child that is not a pane is the `EmptyContent`: shown in the document area whi
 
 The group with the focus is the active one: its title bar takes the accent color (`ActivePane`).
 
+## Rows of tabs short of room
+
+A row of tabs wider than its group scrolls sideways with the mouse wheel and keeps the selected tab in sight, also
+when it is chosen from code. While some tabs are out of sight, a **Hidden tabs** button ends the row (the documents'
+and the tool windows' alike): it lists those tabs in their order, with their icon, header and tooltip (a string
+`ToolTip.Tip` of the pane, e.g. the file's folder, as a second line). Typing filters them by their header, Up and Down
+move, Enter or a click shows the chosen one, Escape closes the list.
+
+## Keyboard and screen readers
+
+A tab is a Tab stop while it is selected (one per row). On it Left / Right (and Up / Down) choose the previous / next
+tab, Home and End the first and the last, Enter and Space the focused one; Delete or Ctrl+F4 close it when it can be
+closed, and the focus goes to the tab shown next. Shift+F10 and the Menu key raise `ContextRequested` on the tab as on
+any control, so an app's own tab menu opens from the keyboard too.
+
+A screen reader meets a row of tabs as a tab list named `RiceStrings.DockTabs`, each tab as a tab item named by its
+header and selected while its pane shows (selecting it shows the pane). A tool window group is named by its selected
+pane, and the strips at the edges are named regions ("Hidden tool windows, left" …), their buttons named by their pane.
+
+## Maximize, busy panes and titled tabs
+
+- **Maximize** (in the chevron menu, or `MaximizePane(pane)`) lets a group fill the whole layout, the others hidden, like
+  Maximize Tool Window in an IDE. `RestoreMaximized()`, the menu's Restore, showing a pane of another group, or moving,
+  closing or hiding a pane gives the others their room back. A maximized layout is not saved. With
+  `MaximizeOnTitleDoubleClick` a double click on a title maximizes and restores instead of floating.
+- **`IsBusy`** on a pane (a build, a test run, a search) shows a small spinner beside its title, on its tab and on its
+  strip button, so the work is seen while the pane is behind another tab or auto hidden.
+- **`AlwaysShowToolTabs`** gives a tool window group its row of tabs at its foot even with one pane ("titled tabs"), so
+  every place names the windows it holds.
+
+## Auto hidden and closed panes
+
+- **`OpenAutoHiddenOnHover`**: an auto hidden pane slides out when the pointer rests on its strip button (a short
+  while), and slides back a while after the pointer has left both the button and the pane, unless the keyboard focus is
+  in it. A click on the button keeps a pane slid out by the pointer open; one slid out by a click hides on a click
+  elsewhere, as without the option.
+- **`KeepClosedPanesOnStrip`**: a closed tool window keeps a dimmed button on the strip of the side it was last on; a
+  click shows it there again. The side is saved with the layout.
+- A **right click on a strip** offers Dock and Close for an auto hidden pane, and Show for each closed pane of that
+  side; the chevron menu of a tool window group and a right click on its row of tabs list the closed panes of its side
+  too. `PaneOpened` is raised when a closed or new pane is shown, e.g. to keep a "View › Tool Windows" menu checked.
+
 ## Adding, closing and showing panes from code
 
 ```csharp
@@ -118,7 +160,12 @@ Layout.ResetLayout();             // every pane open at its declared place and s
 | `AddPane(pane, side)`, `AddPane(pane, relativeTo, position)` | | Adds or shows a pane at a side, next to another pane or as its tab. |
 | `ClosePane(pane)`, `ShowPane(pane)`, `ActivatePane(pane)`, `FloatPane(pane)`, `RemovePane(pane)` | | See above. |
 | `SaveLayout()`, `RestoreLayout(json)`, `ResetLayout()` | | See above. |
-| `LayoutChanged`, `PaneClosing`, `PaneClosed` events | | See above. |
+| `AlwaysShowToolTabs` | `false` | A tool window group shows its tab even alone (titled tabs). |
+| `OpenAutoHiddenOnHover` | `false` | An auto hidden pane slides out when the pointer rests on its strip button. |
+| `KeepClosedPanesOnStrip` | `false` | A closed tool window keeps a button on its strip. |
+| `MaximizeOnTitleDoubleClick` | `false` | A double click on a title maximizes the group instead of floating it. |
+| `MaximizePane(pane)`, `RestoreMaximized()`, `MaximizedPane` | | A group over the whole layout for a while (not saved). |
+| `LayoutChanged`, `PaneClosing`, `PaneClosed`, `PaneOpened` events | | See above. |
 
 `RiceDockPane` (a `HeaderedContentControl`):
 
@@ -134,6 +181,7 @@ Layout.ResetLayout();             // every pane open at its declared place and s
 | `IsCollapsed` | `false` | Auto hidden to a strip (two way). |
 | `CanCollapse`, `CanClose`, `CanFloat`, `CanMove` | `true` | Offer auto hide, close, float, dragging. |
 | `Id` | `null` | Key in the saved layout; `Name` when not set. |
+| `IsBusy` | `false` | Work in progress: a spinner on the title, the tab and the strip button. |
 | `IsOpen`, `IsFloating` | | Read only: shown somewhere / in a floating window. |
 
 Methods: `Close()`, `Show()`, `Float()`, `ToggleCollapsed()`.
@@ -141,7 +189,11 @@ Methods: `Close()`, `Show()`, `Float()`, `ToggleCollapsed()`.
 ## Styling
 
 The parts are `RiceDockGroupView` (pseudo classes `:document`, `:floating`, `:flyout`, `:active`, `:has-tabs`,
-`:empty`) and `RiceDockTab` (`:selected`, `:document`, `:closable`). The layout's background (`RiceTrackBrush`) shows
+`:empty`, `:busy`, `:maximized`) and `RiceDockTab` (`:selected`, `:document`, `:closable`, `:busy`; the keyboard focus
+outlines it in `RiceAccentBrush`). Strip buttons have the classes `rice-dock-strip`, `open` (slid out) and `closed`
+(`KeepClosedPanesOnStrip`). The layout's background (`RiceTrackBrush`) shows
 between the groups; groups use `RiceSurfaceBrush` (in [gradient windows](rice-window.md#gradient-background) the translucent `RiceGradientSurfaceBrush`), the active title bar `RiceAccentBrush`, the guides and the drop
 preview `RiceSurfaceBrush`, `RiceAccentBrush` and `RiceSelectedRowBrush`. Texts: `RiceStrings.DockClose`,
-`DockAutoHide`, `DockPin`, `DockOptions`, `DockFloat`, `DockDock`, `DockAsDocument`.
+`DockAutoHide`, `DockPin`, `DockOptions`, `DockFloat`, `DockDock`, `DockAsDocument`, `DockHiddenTabs`,
+`DockHiddenTabsFilter`, `DockNoTabsFound`, `DockMaximize`, `DockRestore`, `DockShowPane`, `DockClosedPanes`,
+`DockBusy`, `DockTabs`, `DockStrip`, `DockSideLeft` / `Top` / `Right` / `Bottom`.

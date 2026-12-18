@@ -41,6 +41,7 @@ public static class RiceStrings
     public static string UmlParseError { get; set; } = "Line {0}: {1}";
     public static string MarkdownCopy { get; set; } = "Copy";
     public static string MarkdownCopied { get; set; } = "Copied";
+    public static string MarkdownWrapLines { get; set; } = "Wrap long lines";
     public static string MarkdownExpandDiagram { get; set; } = "Open the diagram";
     public static string MarkdownCloseDiagram { get; set; } = "Close";
     /// <summary>Shown instead of an image that cannot be loaded; {0} is the alt text.</summary>
@@ -99,6 +100,30 @@ public static class RiceStrings
     public static string DockFloat { get; set; } = "Float";
     public static string DockDock { get; set; } = "Dock";
     public static string DockAsDocument { get; set; } = "Dock as tabbed document";
+    /// <summary>The button at the end of a row of tabs that lists the tabs out of sight.</summary>
+    public static string DockHiddenTabs { get; set; } = "Hidden tabs";
+    /// <summary>The filter field of the hidden tabs list.</summary>
+    public static string DockHiddenTabsFilter { get; set; } = "Type to filter";
+    /// <summary>Shown by the hidden tabs list when the filter leaves none.</summary>
+    public static string DockNoTabsFound { get; set; } = "No tabs match";
+    /// <summary>A pane's group fills the whole layout.</summary>
+    public static string DockMaximize { get; set; } = "Maximize";
+    /// <summary>Gives the other groups of a maximized layout their room back.</summary>
+    public static string DockRestore { get; set; } = "Restore";
+    /// <summary>Menu item that shows a closed pane again; {0} is its header.</summary>
+    public static string DockShowPane { get; set; } = "Show {0}";
+    /// <summary>Heading of the closed panes in a strip's or a group's menu.</summary>
+    public static string DockClosedPanes { get; set; } = "Closed windows";
+    /// <summary>Name of the spinner of a busy pane (<c>RiceDockPane.IsBusy</c>).</summary>
+    public static string DockBusy { get; set; } = "Working";
+    /// <summary>Screen reader name of a row of tabs.</summary>
+    public static string DockTabs { get; set; } = "Tabs";
+    /// <summary>Screen reader names of the strips at the edges; {0}: left, top, right or bottom.</summary>
+    public static string DockStrip { get; set; } = "Hidden tool windows, {0}";
+    public static string DockSideLeft { get; set; } = "left";
+    public static string DockSideTop { get; set; } = "top";
+    public static string DockSideRight { get; set; } = "right";
+    public static string DockSideBottom { get; set; } = "bottom";
     public static string DiffOriginal { get; set; } = "Original";
     public static string DiffModified { get; set; } = "Modified";
     public static string DiffPreviousChange { get; set; } = "Previous change (Shift+F7)";
@@ -117,4 +142,40 @@ public static class RiceStrings
     public static string SchedulerAllDay { get; set; } = "all-day";
     /// <summary>A day of the month view with more events than fit; {0} is the number of hidden events.</summary>
     public static string SchedulerMore { get; set; } = "+{0} more";
+    public static string AiChatPlaceholder { get; set; } = "Ask anything… (/ for commands, @ to mention)";
+    public static string AiChatSend { get; set; } = "Send (Enter)";
+    public static string AiChatStop { get; set; } = "Stop (Esc)";
+    public static string AiChatAttach { get; set; } = "Attach files";
+    public static string AiChatRemoveAttachment { get; set; } = "Remove";
+    public static string AiChatModel { get; set; } = "Model";
+    public static string AiChatEffort { get; set; } = "Effort";
+    public static string AiChatPermissionMode { get; set; } = "Permission mode";
+    /// <summary>Tooltip of the context usage ring; {0} is the used part (0–1), formatted as a percentage.</summary>
+    public static string AiChatContextUsage { get; set; } = "{0:P0} of the context used";
+    public static string AiChatThinking { get; set; } = "Thinking…";
+    /// <summary>Header of a finished thinking block; {0} is the duration, e.g. "8 s".</summary>
+    public static string AiChatThoughtFor { get; set; } = "Thought for {0}";
+    public static string AiChatInput { get; set; } = "Input";
+    public static string AiChatOutput { get; set; } = "Output";
+    public static string AiChatCopy { get; set; } = "Copy";
+    public static string AiChatCopied { get; set; } = "Copied";
+    public static string AiChatRegenerate { get; set; } = "Regenerate";
+    public static string AiChatRetry { get; set; } = "Retry";
+    public static string AiChatEdit { get; set; } = "Edit";
+    public static string AiChatSave { get; set; } = "Send";
+    public static string AiChatCancel { get; set; } = "Cancel";
+    public static string AiChatGoodResponse { get; set; } = "Good response";
+    public static string AiChatBadResponse { get; set; } = "Bad response";
+    /// <summary>Shown under an answer stopped by the user.</summary>
+    public static string AiChatStopped { get; set; } = "Stopped";
+    public static string AiChatAllowOnce { get; set; } = "Allow once";
+    public static string AiChatAllowAlways { get; set; } = "Always allow";
+    public static string AiChatDeny { get; set; } = "Deny";
+    /// <summary>A permission question dropped because the answer was stopped.</summary>
+    public static string AiChatPermissionCancelled { get; set; } = "Not answered";
+    /// <summary>Message info: input tokens; {0} is the number.</summary>
+    public static string AiChatTokensIn { get; set; } = "{0:N0} in";
+    /// <summary>Message info: output tokens; {0} is the number.</summary>
+    public static string AiChatTokensOut { get; set; } = "{0:N0} out";
+    public static string AiChatWelcomeTitle { get; set; } = "How can I help?";
 }

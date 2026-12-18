@@ -99,5 +99,7 @@ public partial class DiffPage : UserControl
             await clipboard.SetTextAsync(Diff.ToUnifiedDiff());
             RiceToast.ShowSuccess("The unified diff is on the clipboard.");
         };
+        Diff.LineClicked += (_, e) =>
+            RiceToast.ShowInfo($"{(e.Side == DiffSide.Old ? "Original" : "Modified")} lines {e.Lines}: {e.Text.Split('\n')[0].Trim()}");
     }
 }

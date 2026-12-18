@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using KD.Avalonia.Rice;
 using KD.Avalonia.Rice.Controls;
+using KD.Avalonia.Rice.Controls.AiChat;
 using KD.Avalonia.Rice.Demo;
 using KD.Avalonia.Rice.Dialogs;
 using KD.Avalonia.Rice.Notifications;
@@ -42,6 +43,7 @@ internal static class Program
         ("TimelineItem", "timeline"),
         ("KanbanItem", "kanban"),
         ("CodeEditorItem", "code-editor"),
+        ("CodeViewItem", "code-view"),
         ("DockLayoutItem", "dock-layout"),
         ("SchedulerItem", "scheduler"),
         ("DiffItem", "diff"),
@@ -50,7 +52,7 @@ internal static class Program
     // Themes shown side by side on the home page, light and dark.
     private static readonly RiceTheme[] GalleryThemes =
         [BuiltInThemes.Ubuntu, BuiltInThemes.Fedora, BuiltInThemes.Nord, BuiltInThemes.Dracula,
-         BuiltInThemes.Gruvbox, BuiltInThemes.Catppuccin, BuiltInThemes.Windows11];
+         BuiltInThemes.Gruvbox, BuiltInThemes.Catppuccin, BuiltInThemes.Windows11, BuiltInThemes.HighContrast];
 
     public static int Main(string[] args)
     {
@@ -86,6 +88,7 @@ internal static class Program
                 Save(window, Path.Combine(output, file + suffix + ".png"));
             }
             CaptureOverlays(output, suffix);
+            CaptureAiChat(output, suffix);
         }
 
         menu.SelectedItem = window.FindControl<RiceSideMenuItem>("HomeItem");
@@ -170,6 +173,65 @@ internal static class Program
         window = Open("FeedbackItem");
         ScrollTo(window, "Skeleton");
         Save(window, Path.Combine(output, "skeleton" + suffix + ".png"));
+        window.Close();
+    }
+
+    // The AI chat: the welcome screen, a conversation with an open permission question, and the "/" list.
+    private static void CaptureAiChat(string output, string suffix)
+    {
+        var window = Open("AiChatItem");
+        Save(window, Path.Combine(output, "ai-chat-welcome" + suffix + ".png"));
+
+        var chat = window.GetVisualDescendants().OfType<RiceAiChat>().First();
+        var messages = new System.Collections.ObjectModel.ObservableCollection<RiceAiMessage>();
+        chat.ItemsSource = messages;
+
+        messages.Add(new RiceAiMessage(RiceAiRole.User, "What does RiceDiffView use to compare two texts?"));
+        var first = RiceAiMessage.StartAssistant("Rice Large");
+        messages.Add(first);
+        first.AppendThinking("They ask about the diff view; it uses the Myers algorithm.");
+        first.EndThinking(TimeSpan.FromSeconds(3));
+        first.AppendText("""
+            It uses the **Myers diff algorithm** (the one of `git diff`): the shortest edit script between the lines,
+            then a second pass that marks the changed *words* inside the changed lines.
+            """);
+        first.Complete(new RiceAiUsage(1840, 96, 0.0042m));
+        first.Feedback = RiceAiFeedback.Good;
+
+        var prompt = new RiceAiMessage(RiceAiRole.User, "Add a splash screen to @src/App.axaml.cs");
+        prompt.Attachments.Add(new RiceAiAttachment { Name = "splash-mockup.png", MimeType = "image/png" });
+        messages.Add(prompt);
+        var answer = RiceAiMessage.StartAssistant("Rice Large");
+        messages.Add(answer);
+        answer.AppendThinking("Open the file, replace the main window assignment with RiceSplashScreen.Run.");
+        answer.EndThinking(TimeSpan.FromSeconds(8));
+        answer.AppendText("I'll look at `src/App.axaml.cs` first.");
+        var read = answer.AddToolCall("read_file", "Read src/App.axaml.cs", """{ "path": "src/App.axaml.cs" }""",
+            Material.Icons.MaterialIconKind.FileEyeOutline);
+        read.Complete("public override void OnFrameworkInitializationCompleted() { … }");
+        answer.AppendText("The window is opened directly. I'll show a splash screen while the app loads.");
+        var edit = answer.AddToolCall("edit_file", "Edit src/App.axaml.cs", null, Material.Icons.MaterialIconKind.FileEditOutline);
+        edit.SetDiff("src/App.axaml.cs",
+            "if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)\n    desktop.MainWindow = new MainWindow();\n",
+            "if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)\n    RiceSplashScreen.Run(desktop, () => new MainWindow(), LoadAsync);\n");
+        edit.IsExpanded = true;
+        _ = answer.RequestPermissionAsync("Edit src/App.axaml.cs?", "Replace lines 14-15 (1 line changed)", toolCall: edit);
+        chat.IsBusy = true;
+        chat.ContextUsage = 0.34;
+        Settle();
+        chat.ScrollToEnd();
+        Settle();
+        Save(window, Path.Combine(output, "ai-chat" + suffix + ".png"));
+
+        // The "/" list over the prompt box.
+        answer.Cancel();
+        chat.IsBusy = false;
+        var box = chat.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "PART_TextBox");
+        box.Focus();
+        chat.Text = "/";
+        box.CaretIndex = 1;
+        Settle();
+        Save(window, Path.Combine(output, "ai-chat-commands" + suffix + ".png"));
         window.Close();
     }
 

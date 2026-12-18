@@ -7,6 +7,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using KD.Avalonia.Rice.Controls.Code;
 using Material.Icons;
 using Material.Icons.Avalonia;
 
@@ -26,6 +27,9 @@ internal sealed class MarkdownRenderContext
 
     public bool Selectable { get; init; } = true;
 
+    /// <summary>Code blocks get a wrap toggle beside the copy button.</summary>
+    public bool CodeWrapButton { get; init; }
+
     public Uri? BaseUri { get; init; }
 
     /// <summary>Width of the document content, for the images.</summary>
@@ -35,6 +39,9 @@ internal sealed class MarkdownRenderContext
     public Dictionary<string, Control> Anchors { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public List<MarkdownImage> Images { get; } = [];
+
+    /// <summary>The text of the document (paragraphs, headings, cells, code), in reading order: for the highlights.</summary>
+    public List<MarkdownHighlightTextBlock> TextBlocks { get; } = [];
 }
 
 /// <summary>Turns a <see cref="MarkdownDocument"/> into controls: text blocks with inlines, borders, grids.</summary>
@@ -191,7 +198,7 @@ internal sealed class MarkdownRenderer(MarkdownRenderContext context)
 
     internal Control CodeBlock(MdCodeBlock code)
     {
-        var text = new SelectableTextBlock
+        var text = new MarkdownHighlightTextBlock
         {
             FontFamily = context.CodeFontFamily,
             FontSize = Math.Round(FontSize * 0.9),
@@ -199,6 +206,7 @@ internal sealed class MarkdownRenderer(MarkdownRenderContext context)
             TextWrapping = TextWrapping.NoWrap,
         };
         AddHighlighted(text, code.Code, code.Language);
+        context.TextBlocks.Add(text);
         var scroller = new ScrollViewer
         {
             Content = text,
@@ -210,6 +218,12 @@ internal sealed class MarkdownRenderer(MarkdownRenderContext context)
         var copy = CopyButton(code.Code);
         DockPanel.SetDock(copy, Dock.Right);
         header.Children.Add(copy);
+        if (context.CodeWrapButton)
+        {
+            var wrap = WrapButton(text, scroller);
+            DockPanel.SetDock(wrap, Dock.Right);
+            header.Children.Add(wrap);
+        }
         var language = new TextBlock
         {
             Text = code.Language,
@@ -238,6 +252,35 @@ internal sealed class MarkdownRenderer(MarkdownRenderContext context)
         Resource(border, Border.BackgroundProperty, background);
         Resource(border, Border.BorderBrushProperty, BorderBrush);
         return border;
+    }
+
+    // Wraps the long lines of this block only; what the copy button copies stays as written.
+    private static ToggleButton WrapButton(SelectableTextBlock text, ScrollViewer scroller)
+    {
+        var icon = new MaterialIcon { Kind = MaterialIconKind.WrapDisabled, Width = 14, Height = 14 };
+        var toggle = new ToggleButton
+        {
+            Content = icon,
+            Padding = new Thickness(6, 4),
+            MinHeight = 0,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(6),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        toggle.Classes.Add("rice-markdown-wrap");
+        Resource(icon, MaterialIcon.ForegroundProperty, MutedBrush);
+        ToolTip.SetTip(toggle, RiceStrings.MarkdownWrapLines);
+        global::Avalonia.Automation.AutomationProperties.SetName(toggle, RiceStrings.MarkdownWrapLines);
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            var wrap = toggle.IsChecked == true;
+            text.TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            scroller.HorizontalScrollBarVisibility = wrap ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+            icon.Kind = wrap ? MaterialIconKind.Wrap : MaterialIconKind.WrapDisabled;
+            Resource(icon, MaterialIcon.ForegroundProperty, wrap ? "RiceAccentBrush" : MutedBrush);
+        };
+        return toggle;
     }
 
     public Button CopyButton(string text)
@@ -278,41 +321,109 @@ internal sealed class MarkdownRenderer(MarkdownRenderContext context)
         return button;
     }
 
-    private static readonly Dictionary<CodeTokenKind, string> TokenBrushes = new()
+    private static void AddHighlighted(SelectableTextBlock text, string code, string? language)
     {
-        [CodeTokenKind.Keyword] = "RiceCodeKeywordBrush",
-        [CodeTokenKind.Type] = "RiceCodeTypeBrush",
-        [CodeTokenKind.String] = "RiceCodeStringBrush",
-        [CodeTokenKind.Number] = "RiceCodeNumberBrush",
-        [CodeTokenKind.Comment] = "RiceCodeCommentBrush",
-        [CodeTokenKind.Operator] = "RiceCodeOperatorBrush",
-        [CodeTokenKind.Tag] = "RiceCodeTagBrush",
-        [CodeTokenKind.Attribute] = "RiceCodeAttributeBrush",
-    };
-
-    private static void AddHighlighted(SelectableTextBlock text, string code, string language)
-    {
-        var tokens = CodeHighlighter.Highlight(code, language);
-        if (tokens.Count == 0)
+        var lines = CodeDecorators.For(language)?.Decorate(code) ?? [];
+        var starts = CodeTextRenderer.LineStarts(code);
+        var decorations = CodeTextRenderer.Decorations(lines, starts, null, code.Length);
+        var segments = CodeTextRenderer.Segments(lines, starts, decorations, code.Length);
+        if (segments.Count == 0)
         {
             text.Text = code;
             return;
         }
         var inlines = text.Inlines!;
         var position = 0;
-        foreach (var token in tokens)
+        foreach (var segment in segments)
         {
-            if (token.Start > position)
-                inlines.Add(new Run(code[position..token.Start]));
-            var run = new Run(code.Substring(token.Start, token.Length));
-            run.Bind(TextElement.ForegroundProperty, text.GetResourceObservable(TokenBrushes[token.Kind]));
-            if (token.Kind == CodeTokenKind.Comment)
-                run.FontStyle = FontStyle.Italic;
-            inlines.Add(run);
-            position = token.Start + token.Length;
+            if (segment.Start > position)
+                inlines.Add(new Run(code[position..segment.Start]));
+            inlines.Add(CodeRun(text, code.Substring(segment.Start, segment.Length), segment));
+            position = segment.Start + segment.Length;
         }
         if (position < code.Length)
             inlines.Add(new Run(code[position..]));
+    }
+
+    // A colored piece of a code block: the color of its classification (following its fallbacks while the theme
+    // changes), italic comments, faded text at half strength; backgrounds, lines and strike throughs as text decorations.
+    private static Run CodeRun(Control owner, string text, CodeSegment segment)
+    {
+        var run = new Run(text);
+        if (segment.Classification is { } classification)
+        {
+            var keys = new List<string>();
+            for (CodeClassification? c = classification; c is { } current; c = current.Fallback)
+                keys.Add(current.BrushKey);
+            run.Bind(TextElement.ForegroundProperty, new FirstResource(owner, keys, segment.IsFaded));
+            if (classification.IsItalic)
+                run.FontStyle = FontStyle.Italic;
+        }
+        else if (segment.IsFaded)
+            run.Bind(TextElement.ForegroundProperty, new FirstResource(owner, ["RiceForegroundBrush"], true));
+        TextDecorationCollection? lines = null;
+        foreach (var decoration in segment.Decorations)
+        {
+            switch (decoration.Kind)
+            {
+                case CodeDecorationKind.Background when decoration.Brush is { } brush:
+                    run.Background = brush;
+                    break;
+                case CodeDecorationKind.Background:
+                    run.Bind(TextElement.BackgroundProperty,
+                        owner.GetResourceObservable(decoration.BrushKey ?? CodeDecoration.DefaultBrushKey(decoration.Kind)!));
+                    break;
+                case CodeDecorationKind.Underline or CodeDecorationKind.Squiggle:
+                    (lines ??= []).Add(new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = decoration.Brush });
+                    break;
+                case CodeDecorationKind.Strikethrough:
+                    (lines ??= []).Add(new TextDecoration { Location = TextDecorationLocation.Strikethrough, Stroke = decoration.Brush });
+                    break;
+            }
+        }
+        if (lines is not null)
+            run.TextDecorations = lines;
+        return run;
+    }
+
+    /// <summary>The first of several brush resources the theme has, again on every theme change; optionally at half strength.</summary>
+    private sealed class FirstResource(Control owner, IReadOnlyList<string> keys, bool faded) : IObservable<object?>
+    {
+        public IDisposable Subscribe(IObserver<object?> observer)
+        {
+            var values = new object?[keys.Count];
+            var subscriptions = new List<IDisposable>();
+            for (var i = 0; i < keys.Count; i++)
+            {
+                var index = i;
+                subscriptions.Add(owner.GetResourceObservable(keys[i]).Subscribe(new Observer(value =>
+                {
+                    values[index] = value;
+                    var first = values.FirstOrDefault(v => v is IBrush);
+                    if (faded && first is ISolidColorBrush solid)
+                        first = new global::Avalonia.Media.Immutable.ImmutableSolidColorBrush(solid.Color, solid.Opacity * 0.5);
+                    observer.OnNext(first ?? AvaloniaProperty.UnsetValue);
+                })));
+            }
+            return new Subscriptions(subscriptions);
+        }
+
+        private sealed class Observer(Action<object?> next) : IObserver<object?>
+        {
+            public void OnCompleted() { }
+            public void OnError(Exception error) { }
+            public void OnNext(object? value) => next(value);
+        }
+
+        private sealed class Subscriptions(List<IDisposable> list) : IDisposable
+        {
+            public void Dispose()
+            {
+                foreach (var item in list)
+                    item.Dispose();
+                list.Clear();
+            }
+        }
     }
 
     private Control Rule()

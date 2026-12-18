@@ -5,7 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
-using KD.Avalonia.Rice.Controls.Markdowns;
+using KD.Avalonia.Rice.Controls.Code;
 
 namespace KD.Avalonia.Rice.Controls.Diffs;
 
@@ -19,21 +19,13 @@ internal sealed class RiceDiffRowView : Control
     private const double SignWidth = 16;
     private const double VerticalPadding = 1;
 
-    private static readonly Dictionary<CodeTokenKind, string> TokenBrushes = new()
-    {
-        [CodeTokenKind.Keyword] = "RiceCodeKeywordBrush",
-        [CodeTokenKind.Type] = "RiceCodeTypeBrush",
-        [CodeTokenKind.String] = "RiceCodeStringBrush",
-        [CodeTokenKind.Number] = "RiceCodeNumberBrush",
-        [CodeTokenKind.Comment] = "RiceCodeCommentBrush",
-        [CodeTokenKind.Operator] = "RiceCodeOperatorBrush",
-        [CodeTokenKind.Tag] = "RiceCodeTagBrush",
-        [CodeTokenKind.Attribute] = "RiceCodeAttributeBrush",
-    };
+    private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
 
     private readonly RiceDiffView _owner;
     private TextLayout? _oldLayout;
     private TextLayout? _newLayout;
+    private IReadOnlyList<CodeDecoration> _oldDecorations = [];
+    private IReadOnlyList<CodeDecoration> _newDecorations = [];
     private double _lineHeight;
     private double _numberWidth;
     private double _layoutWidth = -1;
@@ -55,6 +47,7 @@ internal sealed class RiceDiffRowView : Control
         _oldLayout?.Dispose();
         _newLayout?.Dispose();
         _oldLayout = _newLayout = null;
+        _oldDecorations = _newDecorations = [];
         _layoutWidth = -1;
         InvalidateMeasure();
         InvalidateVisual();
@@ -63,7 +56,7 @@ internal sealed class RiceDiffRowView : Control
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        Cursor = Row?.Kind == DiffRowKind.Fold ? new Cursor(StandardCursorType.Hand) : null;
+        Cursor = Row?.Kind == DiffRowKind.Fold ? HandCursor : null;
         Reset();
     }
 
@@ -86,6 +79,7 @@ internal sealed class RiceDiffRowView : Control
         _oldLayout?.Dispose();
         _newLayout?.Dispose();
         _oldLayout = _newLayout = null;
+        _oldDecorations = _newDecorations = [];
         _layoutWidth = width;
         using (var sample = new TextLayout("0", Typeface, _owner.CodeFontSize, null))
         {
@@ -98,9 +92,9 @@ internal sealed class RiceDiffRowView : Control
         {
             var textWidth = Math.Max(20, width / 2 - _numberWidth - SignWidth - TextPadding);
             if (row.OldText is not null)
-                _oldLayout = Layout(row.OldText, _owner.TokensOf(true, row.OldNumber), textWidth);
+                _oldLayout = Layout(row.OldText, _owner.LineOf(true, row.OldNumber), textWidth, out _oldDecorations);
             if (row.NewText is not null)
-                _newLayout = Layout(row.NewText, _owner.TokensOf(false, row.NewNumber), textWidth);
+                _newLayout = Layout(row.NewText, _owner.LineOf(false, row.NewNumber), textWidth, out _newDecorations);
         }
         else
         {
@@ -108,24 +102,20 @@ internal sealed class RiceDiffRowView : Control
             var oldSide = row.Kind == DiffRowKind.Removed;
             var text = oldSide ? row.OldText : row.NewText ?? row.OldText;
             if (text is not null)
-                _newLayout = Layout(text, _owner.TokensOf(oldSide || row.NewText is null, oldSide ? row.OldNumber : row.NewNumber ?? row.OldNumber), textWidth);
+                _newLayout = Layout(text, _owner.LineOf(oldSide || row.NewText is null, oldSide ? row.OldNumber : row.NewNumber ?? row.OldNumber), textWidth,
+                    out _newDecorations);
         }
     }
 
-    private TextLayout Layout(string text, IReadOnlyList<CodeToken> tokens, double width)
+    private TextLayout Layout(string text, CodeLine line, double width, out IReadOnlyList<CodeDecoration> decorations)
     {
-        var typeface = Typeface;
-        var italic = new Typeface(_owner.CodeFontFamily, FontStyle.Italic);
-        var overrides = new List<ValueSpan<TextRunProperties>>();
-        foreach (var token in tokens)
-        {
-            var length = Math.Min(token.Length, text.Length - token.Start);
-            if (length <= 0 || _owner.Brush(TokenBrushes[token.Kind]) is not { } brush)
-                continue;
-            overrides.Add(new ValueSpan<TextRunProperties>(token.Start, length,
-                new GenericTextRunProperties(token.Kind == CodeTokenKind.Comment ? italic : typeface, _owner.CodeFontSize, null, brush)));
-        }
-        return new TextLayout(text, typeface, _owner.CodeFontSize, _owner.Brush("RiceForegroundBrush"), TextAlignment.Left,
+        int[] starts = [0];
+        var drawn = CodeTextRenderer.Decorations([line], starts, null, text.Length);
+        decorations = drawn;
+        var segments = CodeTextRenderer.Segments([line], starts, drawn, text.Length);
+        var foreground = _owner.Brush("RiceForegroundBrush");
+        var overrides = _owner.Renderer.RunProperties(segments, _owner.CodeFontFamily, FontWeight.Normal, _owner.CodeFontSize, foreground, null);
+        return new TextLayout(text, Typeface, _owner.CodeFontSize, foreground, TextAlignment.Left,
             _owner.WrapLines ? TextWrapping.Wrap : TextWrapping.NoWrap, null, null, FlowDirection.LeftToRight,
             _owner.WrapLines ? width : double.PositiveInfinity, double.PositiveInfinity, double.NaN, 0, 0, null, overrides);
     }
@@ -157,8 +147,10 @@ internal sealed class RiceDiffRowView : Control
                 DiffRowKind.Removed => SideKind.Empty,
                 _ => SideKind.Context,
             };
-            RenderSide(context, new Rect(0, 0, half, size.Height), oldKind, row.OldNumber, null, _oldLayout, row.OldChanges);
-            RenderSide(context, new Rect(half + 1, 0, size.Width - half - 1, size.Height), newKind, row.NewNumber, null, _newLayout, row.NewChanges);
+            RenderSide(context, new Rect(0, 0, half, size.Height), oldKind, row.OldNumber, null, _oldLayout, _oldDecorations, row.OldChanges,
+                numberSelected: _owner.IsLineSelected(DiffSide.Old, row.OldNumber));
+            RenderSide(context, new Rect(half + 1, 0, size.Width - half - 1, size.Height), newKind, row.NewNumber, null, _newLayout, _newDecorations,
+                row.NewChanges, numberSelected: _owner.IsLineSelected(DiffSide.New, row.NewNumber));
             if (_owner.Brush("RiceBorderBrush") is { } divider)
                 context.FillRectangle(divider, new Rect(half, 0, 1, size.Height));
         }
@@ -171,7 +163,9 @@ internal sealed class RiceDiffRowView : Control
                 DiffRowKind.Added => SideKind.Added,
                 _ => SideKind.Context,
             };
-            RenderSide(context, new Rect(size), kind, row.OldNumber, row.NewNumber, _newLayout, changes, inline: true);
+            RenderSide(context, new Rect(size), kind, row.OldNumber, row.NewNumber, _newLayout, _newDecorations, changes, inline: true,
+                numberSelected: _owner.IsLineSelected(DiffSide.Old, row.OldNumber),
+                secondNumberSelected: _owner.IsLineSelected(DiffSide.New, row.NewNumber));
         }
 
         // The change last jumped to carries an accent bar.
@@ -189,7 +183,7 @@ internal sealed class RiceDiffRowView : Control
     }
 
     private void RenderSide(DrawingContext context, Rect cell, SideKind kind, int? number, int? secondNumber, TextLayout? layout,
-        IReadOnlyList<TextRange> changes, bool inline = false)
+        IReadOnlyList<CodeDecoration> decorations, IReadOnlyList<TextRange> changes, bool inline = false, bool numberSelected = false, bool secondNumberSelected = false)
     {
         var (background, word, mark, sign) = kind switch
         {
@@ -200,6 +194,15 @@ internal sealed class RiceDiffRowView : Control
         };
         if (background is not null && _owner.Brush(background) is { } fill)
             context.FillRectangle(fill, cell);
+
+        // The numbers of the lines marked by a click (AllowLineClick).
+        if ((numberSelected || secondNumberSelected) && _owner.Brush("RiceSelectedRowBrush") is { } selected)
+        {
+            if (numberSelected)
+                context.FillRectangle(selected, new Rect(cell.X, 0, _numberWidth, cell.Height));
+            if (secondNumberSelected && inline)
+                context.FillRectangle(selected, new Rect(cell.X + _numberWidth, 0, _numberWidth, cell.Height));
+        }
 
         var muted = _owner.Brush("RiceForegroundMutedBrush");
         var x = cell.X;
@@ -230,7 +233,10 @@ internal sealed class RiceDiffRowView : Control
                         context.FillRectangle(wordBrush, rect.Translate(origin), 2);
                 }
             }
+            var length = layout.TextLines.Sum(l => l.Length);
+            _owner.Renderer.DrawBackgrounds(context, layout, origin, decorations, length);
             layout.Draw(context, origin);
+            _owner.Renderer.DrawLines(context, layout, origin, decorations, length);
         }
     }
 
@@ -268,13 +274,56 @@ internal sealed class RiceDiffRowView : Control
             InvalidateVisual();
     }
 
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (Row is not { } row || row.Kind == DiffRowKind.Fold || !_owner.AllowLineClick)
+            return;
+        Cursor = HitNumber(row, SideBySide, Bounds.Width, _numberWidth, e.GetPosition(this).X) is null ? null : HandCursor;
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (Row is { Kind: DiffRowKind.Fold } row && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (Row is not { } row || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        if (row.Kind == DiffRowKind.Fold)
         {
             _owner.ExpandFold(row);
             e.Handled = true;
         }
+        else if (_owner.AllowLineClick
+                 && HitNumber(row, SideBySide, Bounds.Width, _numberWidth, e.GetPosition(this).X) is { } hit)
+        {
+            _owner.ClickLine(hit.Side, hit.Number, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// The line whose number (or +/− sign) is at <paramref name="x"/>; null elsewhere. Side by side the left half is
+    /// the old text; inline the first column is the old number, the second the new one, and a row without a number in
+    /// the clicked column gives the other.
+    /// </summary>
+    internal static (DiffSide Side, int Number)? HitNumber(DiffRow row, bool sideBySide, double width, double numberWidth, double x)
+    {
+        if (row.Kind == DiffRowKind.Fold || x < 0)
+            return null;
+        if (sideBySide)
+        {
+            var half = Math.Floor(width / 2);
+            if (x < half)
+                return x < numberWidth + SignWidth && row.OldNumber is { } old ? (DiffSide.Old, old) : null;
+            var local = x - half - 1;
+            return local >= 0 && local < numberWidth + SignWidth && row.NewNumber is { } added ? (DiffSide.New, added) : null;
+        }
+        if (x >= 2 * numberWidth + SignWidth)
+            return null;
+        var oldColumn = x < numberWidth;
+        return (oldColumn ? row.OldNumber : row.NewNumber) is { } own
+            ? (oldColumn ? DiffSide.Old : DiffSide.New, own)
+            : (oldColumn ? row.NewNumber : row.OldNumber) is { } other
+                ? (oldColumn ? DiffSide.New : DiffSide.Old, other)
+                : null;
     }
 }

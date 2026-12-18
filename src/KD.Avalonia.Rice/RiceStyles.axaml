@@ -13,6 +13,7 @@
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceSideMenu.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceActivityBar.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceChat.Theme.axaml" />
+        <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/AiChat/RiceAiChat.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceGroupBox.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceCard.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceProgressRing.Theme.axaml" />
@@ -36,6 +37,7 @@
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceTimeline.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceKanbanBoard.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceCodeEditor.Theme.axaml" />
+        <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/Code/RiceCodeView.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceDockLayout.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/Diffs/RiceDiffView.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/Scheduling/RiceScheduler.Theme.axaml" />
@@ -51,4 +53,5 @@
   <StyleInclude Source="avares://KD.Avalonia.Rice/Controls/Scheduling/RiceScheduler.Styles.axaml" />
   <StyleInclude Source="avares://KD.Avalonia.Rice/Controls/RiceDockLayout.Styles.axaml" />
   <StyleInclude Source="avares://KD.Avalonia.Rice/Controls/RiceGradient.Styles.axaml" />
+  <StyleInclude Source="avares://KD.Avalonia.Rice/Controls/Markdowns/MarkdownView.Styles.axaml" />
 </Styles>

@@ -30,6 +30,13 @@ public enum DiffRowKind
     Fold,
 }
 
+/// <summary>One side of a difference: the old text or the new one.</summary>
+public enum DiffSide
+{
+    Old,
+    New,
+}
+
 /// <summary>A part of a line, in characters.</summary>
 public readonly record struct TextRange(int Start, int Length);
 
@@ -98,6 +105,18 @@ public sealed partial class DiffDocument
     public int ChangeCount { get; }
 
     public bool IsIdentical => ChangeCount == 0;
+
+    /// <summary>
+    /// The lines <paramref name="first"/>..<paramref name="last"/> (1 based, both included, in either order) of one side,
+    /// joined with <c>\n</c>; the part outside the text is left out.
+    /// </summary>
+    public string LinesText(DiffSide side, int first, int last)
+    {
+        var lines = side == DiffSide.Old ? OldLines : NewLines;
+        var from = Math.Max(1, Math.Min(first, last));
+        var to = Math.Min(lines.Count, Math.Max(first, last));
+        return from > to ? "" : string.Join('\n', lines.Skip(from - 1).Take(to - from + 1));
+    }
 
     public static DiffDocument Compute(string? oldText, string? newText, bool ignoreWhitespace = false)
     {

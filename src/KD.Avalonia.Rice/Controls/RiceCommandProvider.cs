@@ -41,4 +41,14 @@ public class RiceCommandProvider
     /// <see cref="GetCommands"/> already returns exactly what should be listed.
     /// </summary>
     public bool FilterResults { get; set; } = true;
+
+    /// <summary>
+    /// The entries are also searched without the prefix: in the plain search they are listed below the matching
+    /// commands, with the whole query (from <see cref="MinQueryLength"/> characters). Without a <see cref="Prefix"/>
+    /// the provider is no mode, it only adds to the plain search. Default false.
+    /// </summary>
+    public bool SearchWithoutPrefix { get; set; }
+
+    /// <summary>The plain search asks <see cref="SearchWithoutPrefix"/> providers from this many characters. Default 2.</summary>
+    public int MinQueryLength { get; set; } = 2;
 }

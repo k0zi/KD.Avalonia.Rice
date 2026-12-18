@@ -44,4 +44,11 @@ public sealed class RiceOptions
     /// Defaults to true. When false the saved choice is ignored and <see cref="FontFamily"/> is always used.
     /// </summary>
     public bool AllowFontChoice { get; set; } = true;
+
+    /// <summary>
+    /// Shows <see cref="Theming.BuiltInThemes.HighContrast"/> while the operating system asks for high contrast, whatever
+    /// theme is chosen (or supported), and the chosen theme again when it no longer does; only the colors change.
+    /// Defaults to true.
+    /// </summary>
+    public bool FollowSystemHighContrast { get; set; } = true;
 }
