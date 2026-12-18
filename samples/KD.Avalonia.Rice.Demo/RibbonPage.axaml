@@ -44,7 +44,7 @@
           <ComboBox Name="FontFamilyBox" rice:RiceRibbon.KeyTip="FF" Width="150" MinHeight="26" Padding="8,2" SelectedIndex="0">
             <ComboBoxItem Content="Inter" />
             <ComboBoxItem Content="Noto Serif" />
-            <ComboBoxItem Content="JetBrains Mono" />
+            <ComboBoxItem Content="DejaVu Sans Mono" />
           </ComboBox>
           <StackPanel Orientation="Horizontal" Spacing="1">
             <rice:RiceRibbonToggleButton Name="BoldButton" Size="Small" Icon="{x:Static icons:MaterialIconKind.FormatBold}"

@@ -1,6 +1,9 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -37,6 +40,7 @@ internal static class Program
         ("ToastsItem", "toasts"),
         ("FeedbackItem", "feedback"),
         ("NavigationItem", "navigation"),
+        ("ActivityBarItem", "activity-bar"),
         ("RibbonItem", "ribbon"),
         ("PropertyGridItem", "property-grid"),
         ("CommandPaletteItem", "command-palette"),
@@ -108,7 +112,7 @@ internal static class Program
     }
 
     // Things that only show up on a click or further down a page: toasts, the command palette, dialogs, the splash
-    // screen, the collapsed menu, the loading overlay and the skeleton. Each gets a fresh window.
+    // screen, the collapsed and the icon only menu, the loading overlay and the skeleton. Each gets a fresh window.
     private static void CaptureOverlays(string output, string suffix)
     {
         var window = Open("ToastsItem");
@@ -163,6 +167,8 @@ internal static class Program
         Save(window, Path.Combine(output, "side-menu-collapsed" + suffix + ".png"));
         window.Close();
 
+        CaptureIconOnlyMenu(output, suffix);
+
         // Further down on their pages: scrolled into view.
         window = Open("ProgressItem");
         window.GetVisualDescendants().OfType<RiceLoadingOverlay>().First().IsActive = true;
@@ -174,6 +180,35 @@ internal static class Program
         ScrollTo(window, "Skeleton");
         Save(window, Path.Combine(output, "skeleton" + suffix + ".png"));
         window.Close();
+    }
+
+    // The icon only side menu with the sub items of "Containers" open in their flyout.
+    private static void CaptureIconOnlyMenu(string output, string suffix)
+    {
+        var window = Open("CardItem");
+        EnablePopups(window);
+        var menu = window.FindControl<RiceSideMenu>("SideMenu")!;
+        menu.IsIconOnly = true;
+        Settle();
+        var parent = menu.Items.OfType<RiceSideMenuItem>().First(i => Equals(i.Header, "Containers"));
+        var point = parent.TranslatePoint(new Point(20, 20), window)!.Value;
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Settle();
+        Save(window, Path.Combine(output, "side-menu-icon-only" + suffix + ".png"));
+        window.Close();
+    }
+
+    // The headless platform has no popup windows, popups go to a layer of the window's VisualLayerManager. Only
+    // Avalonia's own windows turn that layer on; the property is internal, RiceWindow does not need it on a desktop.
+    private static void EnablePopups(Window window)
+    {
+        var property = typeof(VisualLayerManager).GetProperty("EnablePopupOverlayLayer",
+                           BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                       ?? throw new InvalidOperationException("VisualLayerManager.EnablePopupOverlayLayer is gone.");
+        foreach (var manager in window.GetVisualDescendants().OfType<VisualLayerManager>())
+            property.SetValue(manager, true);
     }
 
     // The AI chat: the welcome screen, a conversation with an open permission question, and the "/" list.

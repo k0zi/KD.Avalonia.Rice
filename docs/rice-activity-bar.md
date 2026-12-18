@@ -1,8 +1,13 @@
 # RiceActivityBar
 
-A narrow strip of icon buttons on the side of a window, like the activity bar of VS Code or the tool window bar of
-JetBrains IDEs. Every icon opens a view in the main area, typically a panel next to the bar. Unlike
-[`RiceSideMenu`](rice-side-menu.md) it has no text and does not expand: the name of an item is its tool tip.
+A narrow strip of icon buttons on the side of a window. Every icon opens a view in the main area, typically a panel next
+to the bar. Unlike [`RiceSideMenu`](rice-side-menu.md) it has no text and does not expand: the name of an item is its
+tool tip.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/activity-bar-dark.png" />
+  <img src="images/activity-bar.png" alt="RiceActivityBar on both sides of an IDE like layout" width="800" />
+</picture>
 
 Which one? `RiceSideMenu` is for the pages of an app, with sub items; with
 [`IsIconOnly`](rice-side-menu.md#icon-only) it shows only icons too. `RiceActivityBar` is for views that open and close
@@ -45,7 +50,7 @@ private void OnActivityChanged(object? sender, SelectionChangedEventArgs e)
 }
 ```
 
-- **Selection**: `SelectionMode="Single,Toggle"` closes the open view when its icon is clicked again (as in VS Code);
+- **Selection**: `SelectionMode="Single,Toggle"` closes the open view when its icon is clicked again;
   with the default `Single` one item always stays selected, like tabs.
 - **Footer** items (settings, account, …) are buttons, not views: `Click` / `Command` + `CommandParameter`, also with
   Enter / Space. They can be a single `RiceActivityBarItem` or several in a panel. Items in the list raise `Click` too.

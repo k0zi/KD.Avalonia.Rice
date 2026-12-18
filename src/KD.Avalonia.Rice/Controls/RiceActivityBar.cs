@@ -6,13 +6,12 @@ using Avalonia.Controls.Templates;
 namespace KD.Avalonia.Rice.Controls;
 
 /// <summary>
-/// Narrow strip of icon buttons on the side of a window, like the activity bar of VS Code or the tool window bar of
-/// JetBrains IDEs: every item opens a view of the main area. The items (<see cref="RiceActivityBarItem"/>) show only
-/// an icon, their <c>Header</c> as tool tip, and an optional badge. The selected item gets an accent indicator.
+/// Narrow strip of icon buttons on the side of a window: every item opens a view of the main area. The items
+/// (<see cref="RiceActivityBarItem"/>) show only an icon, their <c>Header</c> as tool tip, and an optional badge. The selected item gets an accent indicator.
 /// <para>
 /// It is a <see cref="ListBox"/>: bind <c>SelectedItem</c> / handle <c>SelectionChanged</c>. With
-/// <c>SelectionMode="Single,Toggle"</c> a click on the selected item clears the selection (to hide a side panel, as
-/// VS Code does). Items in the <see cref="Footer"/> (e.g. settings, account) are not selectable, they work as buttons
+/// <c>SelectionMode="Single,Toggle"</c> a click on the selected item clears the selection (to hide a side
+/// panel). Items in the <see cref="Footer"/> (e.g. settings, account) are not selectable, they work as buttons
 /// (<c>Click</c>, <c>Command</c>).
 /// </para>
 /// </summary>

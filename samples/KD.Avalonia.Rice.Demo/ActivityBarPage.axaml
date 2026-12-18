@@ -7,7 +7,7 @@
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,16">
       <TextBlock FontSize="24" FontWeight="SemiBold" Text="Activity bar" />
       <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource RiceForegroundMutedBrush}"
-                 Text="RiceActivityBar: icon buttons on the side, like in VS Code or JetBrains IDEs. Every icon opens a view, a click on the open one closes it. Hover an icon for its name; the footer icons work as buttons." />
+                 Text="RiceActivityBar: icon buttons on the side. Every icon opens a view, a click on the open one closes it. Hover an icon for its name; the footer icons work as buttons." />
     </StackPanel>
 
     <!-- An IDE like window: a bar on both sides, each with its own panel. -->

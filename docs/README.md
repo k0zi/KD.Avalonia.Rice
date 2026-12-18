@@ -8,7 +8,7 @@ themes that every control relies on.
 | [Getting started](getting-started.md) | `UseRice`, `RiceStyles`, options, themes, brushes, localization |
 | [RiceWindow](rice-window.md) | Frameless window with the custom title bar and gradient background, `AboutDialog` |
 | [RiceSideMenu](rice-side-menu.md) | Navigation menu with icons, sub items, header, footer and collapse button |
-| [RiceActivityBar](rice-activity-bar.md) | Icon-only strip on the side (VS Code / JetBrains style) with badges and footer buttons |
+| [RiceActivityBar](rice-activity-bar.md) | Icon-only strip on the side with badges and footer buttons |
 | [RiceCard](rice-card.md) | Raised surface with header, actions, footer and shadow |
 | [RiceGroupBox](rice-group-box.md) | Frame with the title on the top line |
 | [RiceChat](rice-chat.md) | Chat view with bubbles or IRC like log and an input box |

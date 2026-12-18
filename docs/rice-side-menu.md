@@ -125,6 +125,11 @@ only the icons are visible; items keep working and show their text (string `Head
 <rice:RiceSideMenu IsIconOnly="True">
 ```
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/side-menu-icon-only-dark.png" />
+  <img src="images/side-menu-icon-only.png" alt="Icon only RiceSideMenu with the sub items in a flyout" width="800" />
+</picture>
+
 - The hamburger button and the header are hidden, `IsCollapsed` is always true (setting it or `ToggleCollapsed()` has no
   effect). Turned off again, the menu returns to the `IsCollapsed` state it had.
 - Clicking a parent lists its sub items in a flyout next to it, deeper levels as sub menus. Choosing one selects it,

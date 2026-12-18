@@ -11,7 +11,7 @@ accent, and Linux distro inspired themes (Ubuntu, Fedora, Manjaro, openSUSE, Nor
 Catppuccin) plus a Windows 11 theme and a High Contrast theme (WCAG AAA, shown while the system asks for high
 contrast) – each with light and dark variants.
 
-Controls that follow the theme: side menu with sub items (`RiceSideMenu`), a VS Code / JetBrains like icon-only
+Controls that follow the theme: side menu with sub items (`RiceSideMenu`), an icon-only
 activity bar (`RiceActivityBar`), card (`RiceCard`), group box
 (`RiceGroupBox`), chat (`RiceChat`), an AI assistant chat with streamed answers, tool calls, permission questions and model / effort / permission mode selectors (`RiceAiChat`), progress ring and bar (`RiceProgressRing`, `RiceProgressBar`), busy spinner (`RiceSpinner`), loading overlay (`RiceLoadingOverlay`), a startup splash screen with name, version and loading progress (`RiceSplashScreen`), a theme
 selector (`ThemeSelector`, `ThemeDialog`), font selector (`FontSelector`), info bar (`RiceInfoBar`), empty state (`RiceEmptyState`), skeleton
