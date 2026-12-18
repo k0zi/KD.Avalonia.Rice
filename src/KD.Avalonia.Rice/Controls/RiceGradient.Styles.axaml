@@ -8,10 +8,6 @@
        so the color blobs show through the whole window. Inputs, buttons and popups stay solid
        to keep them readable. These are styles, not control themes, so they win over the setters of the control themes. -->
 
-  <Style Selector="rice|RiceWindow:gradient rice|RiceSideMenu, rice|RiceWindow:gradient rice|RiceActivityBar">
-    <Setter Property="Background" Value="{DynamicResource RiceGradientChromeBrush}" />
-  </Style>
-
   <Style Selector="rice|RiceWindow:gradient rice|RiceCard,
                    rice|RiceWindow:gradient rice|RiceTabView,
                    rice|RiceWindow:gradient rice|RiceTabViewItem:selected,

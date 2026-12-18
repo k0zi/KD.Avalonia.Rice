@@ -8,22 +8,21 @@
     <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
   </Style>
 
-  <!-- Flat icon buttons on the window / side menu color: the window buttons and the side menu toggle. -->
+  <!-- Flat icon buttons on the window background: the window buttons and the side menu toggle. -->
   <Style Selector="Button.rice-titlebar, Button.rice-sidemenu-toggle">
     <Setter Property="Width" Value="40" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource RiceTitleBarForegroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.rice-sidemenu-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource RiceTitleBarForegroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
   </Style>
 
   <Style Selector="Button.rice-titlebar">
-    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
     <Setter Property="Height" Value="34" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Focusable" Value="False" />

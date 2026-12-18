@@ -14,12 +14,12 @@ public sealed record RicePalette(Color Accent, Color Background, Color Surface, 
     public Color ForegroundMuted { get; init; } = ColorMath.Blend(Foreground, Background, 0.35);
     public Color Border { get; init; } = ColorMath.Blend(Background, Foreground, 0.16);
     /// <summary>
-    /// Chrome color: the background of the side menu. The title bar itself has no color of its own any more,
-    /// it blends into the window background.
+    /// Chrome color, for side bars and tool bars of your own that should stand out from the window background. The
+    /// title bar, the side menu and the activity bar of the library do not use it, they blend into the background.
     /// </summary>
     public Color TitleBarBackground { get; init; } = Surface;
 
-    /// <summary>Text and icons on <see cref="TitleBarBackground"/> (the side menu).</summary>
+    /// <summary>Text and icons on <see cref="TitleBarBackground"/>.</summary>
     public Color TitleBarForeground { get; init; } = Foreground;
     public Color Danger { get; init; } = Color.Parse("#E81123");
 

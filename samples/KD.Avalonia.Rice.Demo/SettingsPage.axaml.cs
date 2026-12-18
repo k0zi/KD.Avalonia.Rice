@@ -26,6 +26,11 @@ public partial class SettingsPage : UserControl
             if (TopLevel.GetTopLevel(this) is RiceWindow window)
                 window.IsBackgroundAnimated = AnimateSwitch.IsChecked == true;
         };
+        IconOnlySwitch.IsCheckedChanged += (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is MainWindow window)
+                window.SideMenu.IsIconOnly = IconOnlySwitch.IsChecked == true;
+        };
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -39,6 +44,8 @@ public partial class SettingsPage : UserControl
             MaterialSwitch.SelectedIndex = (int)window.Material;
             AnimateSwitch.IsChecked = window.IsBackgroundAnimated;
         }
+        if (TopLevel.GetTopLevel(this) is MainWindow main)
+            IconOnlySwitch.IsChecked = main.SideMenu.IsIconOnly;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

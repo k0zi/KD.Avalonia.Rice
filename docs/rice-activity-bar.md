@@ -4,6 +4,10 @@ A narrow strip of icon buttons on the side of a window, like the activity bar of
 JetBrains IDEs. Every icon opens a view in the main area, typically a panel next to the bar. Unlike
 [`RiceSideMenu`](rice-side-menu.md) it has no text and does not expand: the name of an item is its tool tip.
 
+Which one? `RiceSideMenu` is for the pages of an app, with sub items; with
+[`IsIconOnly`](rice-side-menu.md#icon-only) it shows only icons too. `RiceActivityBar` is for views that open and close
+next to the content: a click on the open one can close it, items have badges, and the bar can be on the right side.
+
 `RiceActivityBar` is a `ListBox` and its items (`RiceActivityBarItem`) are `ListBoxItem`s, so `SelectedItem`,
 `SelectionChanged`, keyboard navigation and `ItemsSource` work as usual.
 
@@ -59,7 +63,8 @@ private void OnActivityChanged(object? sender, SelectionChangedEventArgs e)
 | `Header` / `HeaderTemplate` | – | Content above the items. |
 | `Footer` / `FooterTemplate` | – | Content at the bottom, usually `RiceActivityBarItem`s with a `Command`. |
 
-Width (48), background (`RiceTitleBarBackgroundBrush`, translucent on gradient windows) and border come from the
+The bar has no background of its own (`Transparent`): the window background, solid or
+[gradient](rice-window.md#gradient-background), runs on behind it. Width (48), background and border come from the
 control theme and can be set as usual.
 
 `RiceActivityBarItem`:

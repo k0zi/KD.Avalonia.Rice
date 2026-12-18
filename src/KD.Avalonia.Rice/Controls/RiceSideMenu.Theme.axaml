@@ -3,8 +3,9 @@
                     xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls"
                     xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
   <ControlTheme x:Key="{x:Type rice:RiceSideMenu}" TargetType="rice:RiceSideMenu">
-    <Setter Property="Background" Value="{DynamicResource RiceTitleBarBackgroundBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource RiceTitleBarForegroundBrush}" />
+    <!-- No color of its own: the window background (solid or gradient) runs on behind the menu. -->
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="Width" Value="{Binding $self.ExpandedWidth}" />
@@ -61,6 +62,15 @@
         <Setter Property="Opacity" Value="0" />
       </Style>
     </Style>
+    <!-- Only the icons: nothing that opens the menu, and no gap where the (invisible) header would be. -->
+    <Style Selector="^:icononly">
+      <Style Selector="^ /template/ Button#PART_CollapseButton">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+    </Style>
     <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter">
       <Setter Property="Transitions">
         <Transitions>
@@ -72,7 +82,7 @@
 
   <ControlTheme x:Key="{x:Type rice:RiceSideMenuItem}" TargetType="rice:RiceSideMenuItem">
     <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemBackgroundBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource RiceTitleBarForegroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
     <Setter Property="Margin" Value="0,2,0,0" />
     <Setter Property="MinHeight" Value="40" />
     <Setter Property="Padding" Value="0,0,12,0" />

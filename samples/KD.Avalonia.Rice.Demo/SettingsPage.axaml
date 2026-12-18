@@ -39,6 +39,19 @@
         </Grid>
       </Border>
 
+      <Border Background="{DynamicResource RiceSurfaceBrush}" BorderBrush="{DynamicResource RiceBorderBrush}"
+              BorderThickness="1" CornerRadius="8" Padding="16">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <mi:MaterialIcon Kind="{x:Static icons:MaterialIconKind.DockLeft}" Width="24" Height="24" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="Icon only side menu" />
+            <TextBlock Foreground="{DynamicResource RiceForegroundMutedBrush}" TextWrapping="Wrap"
+                       Text="The menu stays collapsed to its icons; sub items open in a flyout." />
+          </StackPanel>
+          <ToggleSwitch Grid.Column="2" Name="IconOnlySwitch" OnContent="" OffContent="" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
       <Border Name="FontCard" Background="{DynamicResource RiceSurfaceBrush}" BorderBrush="{DynamicResource RiceBorderBrush}"
               BorderThickness="1" CornerRadius="8" Padding="16">
         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">

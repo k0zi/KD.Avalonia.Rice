@@ -240,7 +240,7 @@ public class ThemeManagerTests
             ("muted text on a surface", p.ForegroundMuted, p.Surface),
             ("text on the accent", p.AccentForeground, p.Accent),
             ("the accent as text", p.Accent, p.Background),
-            ("side menu text", p.TitleBarForeground, p.TitleBarBackground),
+            ("chrome text", p.TitleBarForeground, p.TitleBarBackground),
             ("text on danger", p.DangerForeground, p.Danger),
             ("danger as text", p.Danger, p.Background),
             ("text on success", p.SuccessForeground, p.Success),

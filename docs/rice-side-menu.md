@@ -99,7 +99,8 @@ Nest `RiceSideMenuItem`s to any depth:
 - Selecting a sub item (by click or from code) expands its parents.
 - While a parent is closed and one of its sub items is selected, the parent shows the selection indicator
   (`HasSelectedChild`, `:childselected` pseudo class).
-- When the menu is collapsed, sub items are hidden; clicking a parent opens the menu with that parent expanded.
+- When the menu is collapsed, sub items are hidden; clicking a parent opens the menu with that parent expanded (an
+  [icon only](#icon-only) menu lists them in a flyout instead).
 
 ## Collapsing
 
@@ -115,6 +116,20 @@ only the icons are visible; items keep working and show their text (string `Head
 - `ShowCollapseButton="False"` hides the hamburger button (collapse from code with `IsCollapsed` / `ToggleCollapsed()`).
 - `CollapsedChanged` is raised after every change.
 - Keep `CollapsedWidth` at 56 unless you restyle the items: the icon column is 40 px plus 8 px padding on each side.
+
+### Icon only
+
+`IsCollapsed="True"` starts the menu collapsed, the user can open it. With `IsIconOnly="True"` it stays collapsed:
+
+```xml
+<rice:RiceSideMenu IsIconOnly="True">
+```
+
+- The hamburger button and the header are hidden, `IsCollapsed` is always true (setting it or `ToggleCollapsed()` has no
+  effect). Turned off again, the menu returns to the `IsCollapsed` state it had.
+- Clicking a parent lists its sub items in a flyout next to it, deeper levels as sub menus. Choosing one selects it,
+  raises its `Click` and runs its `Command`. Items from an `ItemsSource` show no icon in the flyout.
+- For toggling tool panels, count badges or a bar on the right side see [`RiceActivityBar`](rice-activity-bar.md).
 
 ## Header and footer
 
@@ -173,6 +188,7 @@ selects.
 | Property | Default | Description |
 |----------|---------|-------------|
 | `IsCollapsed` | `false` | Only icons are shown. Two-way, inherited. |
+| `IsIconOnly` | `false` | Always collapsed to the icons, cannot be opened, see [Icon only](#icon-only). |
 | `ExpandedWidth` | `240` | Width when expanded. |
 | `CollapsedWidth` | `56` | Width when collapsed. |
 | `ShowCollapseButton` | `true` | Shows the hamburger button. |
@@ -218,7 +234,8 @@ added they are a `TreeView` / `TreeViewItem`:
 ## Theme resources
 
 `RiceSideMenuItemBackgroundBrush`, `RiceSideMenuItemHoverBrush`, `RiceSideMenuItemPressedBrush`,
-`RiceSideMenuItemSelectedBrush`, `RiceSideMenuItemSelectedHoverBrush` (accent tints of the title bar color); the menu
-uses `RiceTitleBarBackgroundBrush` / `RiceTitleBarForegroundBrush` (in [gradient windows](rice-window.md#gradient-background) the translucent
-`RiceGradientChromeBrush`). Texts: `RiceStrings.CollapseMenu`,
+`RiceSideMenuItemSelectedBrush`, `RiceSideMenuItemSelectedHoverBrush` (translucent accent tints). The menu has no
+background of its own (`Transparent`): the window background, solid or [gradient](rice-window.md#gradient-background),
+runs on behind it; set `Background` for a separate color. The text is `RiceForegroundBrush`, the line toward the content
+`RiceBorderBrush` (`BorderThickness="0"` removes it). Texts: `RiceStrings.CollapseMenu`,
 `RiceStrings.ExpandMenu` (hamburger tool tip).

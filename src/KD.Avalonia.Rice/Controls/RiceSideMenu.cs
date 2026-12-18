@@ -4,12 +4,14 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace KD.Avalonia.Rice.Controls;
 
 /// <summary>
 /// Side menu with icon + text items, an optional header and footer and a collapse button.
-/// Collapsed, only the icons are visible, the items keep working (text shown as tool tip).
+/// Collapsed, only the icons are visible, the items keep working (text shown as tool tip). With <see cref="IsIconOnly"/>
+/// the menu stays that way: it cannot be opened, the sub items are listed in a flyout next to their parent.
 /// Items can have sub items (nested <see cref="RiceSideMenuItem"/>s, or <c>ItemsSource</c> with a <c>TreeDataTemplate</c>):
 /// clicking such a parent item expands / collapses it instead of selecting it.
 /// Selection works like a <see cref="TreeView"/>: bind <c>SelectedItem</c>, handle <c>SelectionChanged</c>.
@@ -19,7 +21,11 @@ public class RiceSideMenu : TreeView
     /// <summary>Inherited by the items, the header and the footer, so their content can follow it too.</summary>
     public static readonly StyledProperty<bool> IsCollapsedProperty =
         AvaloniaProperty.Register<RiceSideMenu, bool>(nameof(IsCollapsed), inherits: true,
-            defaultBindingMode: global::Avalonia.Data.BindingMode.TwoWay);
+            defaultBindingMode: global::Avalonia.Data.BindingMode.TwoWay,
+            coerce: (o, value) => value || o is RiceSideMenu { IsIconOnly: true });
+
+    public static readonly StyledProperty<bool> IsIconOnlyProperty =
+        AvaloniaProperty.Register<RiceSideMenu, bool>(nameof(IsIconOnly));
 
     public static readonly StyledProperty<double> ExpandedWidthProperty =
         AvaloniaProperty.Register<RiceSideMenu, double>(nameof(ExpandedWidth), 240);
@@ -52,6 +58,17 @@ public class RiceSideMenu : TreeView
     {
         get => GetValue(IsCollapsedProperty);
         set => SetValue(IsCollapsedProperty, value);
+    }
+
+    /// <summary>
+    /// The menu is always collapsed to its icons: <see cref="IsCollapsed"/> stays true, the collapse button and the
+    /// header are hidden. Clicking an item with sub items lists those in a flyout. Turned off, the menu returns to the
+    /// <see cref="IsCollapsed"/> state it had.
+    /// </summary>
+    public bool IsIconOnly
+    {
+        get => GetValue(IsIconOnlyProperty);
+        set => SetValue(IsIconOnlyProperty, value);
     }
 
     public double ExpandedWidth
@@ -106,7 +123,12 @@ public class RiceSideMenu : TreeView
 
     protected override Type StyleKeyOverride => typeof(RiceSideMenu);
 
-    public void ToggleCollapsed() => IsCollapsed = !IsCollapsed;
+    /// <summary>Opens / collapses the menu; does nothing while it is <see cref="IsIconOnly"/>.</summary>
+    public void ToggleCollapsed()
+    {
+        if (!IsIconOnly)
+            IsCollapsed = !IsCollapsed;
+    }
 
     /// <summary>
     /// One command per item that can be selected (parent items only group them) and per footer item, for the
@@ -146,15 +168,9 @@ public class RiceSideMenu : TreeView
 
         static string? Title(object? header) => header is string text && text.Length > 0 ? text : null;
 
-        // A control can have one parent only: an Image icon is shared by its source, other control icons are left out.
         static RiceCommandItem NavigationCommand(string title, object? icon, string? parent, Action execute) => new(title, execute)
         {
-            Icon = icon switch
-            {
-                Image image => image.Source,
-                Control => null,
-                _ => icon,
-            },
+            Icon = ShareableIcon(icon),
             Description = parent,
             Category = RiceStrings.CommandPaletteNavigation,
         };
@@ -166,6 +182,14 @@ public class RiceSideMenu : TreeView
             _ => [],
         };
     }
+
+    // A control can have one parent only: an Image icon is shared by its source, other control icons are left out.
+    private static object? ShareableIcon(object? icon) => icon switch
+    {
+        Image image => image.Source,
+        Control => null,
+        _ => icon,
+    };
 
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
         new RiceSideMenuItem();
@@ -181,7 +205,8 @@ public class RiceSideMenu : TreeView
             UpdateSelectionPath();
     }
 
-    // Parent items are not selected, they expand / collapse. Collapsed, the menu opens first to show the sub items.
+    // Parent items are not selected, they expand / collapse. Collapsed, the menu opens first to show the sub items;
+    // an icon only menu cannot open, it shows them in a flyout.
     public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs eventArgs)
     {
         if (container is not RiceSideMenuItem { HasChildren: true } parent || TreeItemFromContainer(parent) is null)
@@ -196,7 +221,11 @@ public class RiceSideMenu : TreeView
         if (!trigger)
             return false;
 
-        if (IsCollapsed)
+        if (IsIconOnly)
+        {
+            ShowSubItems(parent);
+        }
+        else if (IsCollapsed)
         {
             IsCollapsed = false;
             parent.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
@@ -207,6 +236,74 @@ public class RiceSideMenu : TreeView
         }
         eventArgs.Handled = true;
         return true;
+    }
+
+    private void ShowSubItems(RiceSideMenuItem parent)
+    {
+        var flyout = new MenuFlyout { Placement = PlacementMode.RightEdgeAlignedTop };
+        foreach (var item in parent.Items)
+            flyout.Items.Add(SubMenuItem(item, parent.ItemTemplate));
+        flyout.ShowAt(parent);
+
+        MenuItem SubMenuItem(object? item, IDataTemplate? itemTemplate)
+        {
+            if (item is RiceSideMenuItem menuItem)
+            {
+                // Header controls already have a parent, so only their text is shown.
+                var entry = new MenuItem
+                {
+                    Header = menuItem.Header is Control header ? RiceDockTab.HeaderText(header) : menuItem.Header,
+                    HeaderTemplate = menuItem.HeaderTemplate,
+                    IsEnabled = menuItem.IsEnabled,
+                    IsVisible = menuItem.IsVisible,
+                };
+                if (ShareableIcon(menuItem.Icon) is { } icon)
+                    entry.Icon = new RiceIconPresenter { Content = icon, Width = 16, Height = 16 };
+                if (menuItem.IsSelected || menuItem.HasSelectedChild)
+                    entry.FontWeight = FontWeight.SemiBold;
+                if (menuItem.HasChildren)
+                {
+                    foreach (var child in menuItem.Items)
+                        entry.Items.Add(SubMenuItem(child, menuItem.ItemTemplate));
+                }
+                else
+                {
+                    entry.Click += (_, _) =>
+                    {
+                        SelectedItem = menuItem;
+                        menuItem.PerformClick();
+                    };
+                }
+                return entry;
+            }
+
+            // Data items have no containers yet (their parent was never expanded): the template tells their sub items.
+            var template = item is null ? itemTemplate : parent.FindDataTemplate(item, itemTemplate);
+            var dataEntry = new MenuItem { Header = item, HeaderTemplate = template };
+            if (Equals(item, SelectedItem))
+                dataEntry.FontWeight = FontWeight.SemiBold;
+            foreach (var child in ChildrenOf(item, template))
+                dataEntry.Items.Add(SubMenuItem(child, itemTemplate));
+            if (dataEntry.ItemCount == 0)
+            {
+                dataEntry.Click += (_, _) =>
+                {
+                    SelectedItem = item;
+                    if (_selectionPath.Count == 0)
+                        MarkSelectionPath(parent);
+                };
+            }
+            return dataEntry;
+        }
+
+        static List<object?> ChildrenOf(object? item, IDataTemplate? template)
+        {
+            if (item is null || template is not ITreeDataTemplate tree)
+                return [];
+            var probe = new ItemsControl();
+            using var binding = tree.BindChildren(probe, ItemsSourceProperty, item);
+            return [.. probe.Items];
+        }
     }
 
     // Arrow keys move the focus and the selection together; parent items only get the focus.
@@ -230,7 +327,12 @@ public class RiceSideMenu : TreeView
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsCollapsedProperty)
+        if (change.Property == IsIconOnlyProperty)
+        {
+            PseudoClasses.Set(":icononly", IsIconOnly);
+            CoerceValue(IsCollapsedProperty);
+        }
+        else if (change.Property == IsCollapsedProperty)
         {
             PseudoClasses.Set(":collapsed", IsCollapsed);
             UpdateCollapseButtonTip();
@@ -255,7 +357,12 @@ public class RiceSideMenu : TreeView
             Control control when control.Parent is not null => control,
             var item => TreeContainerFromItem(item),
         };
-        for (var parent = selected?.Parent as RiceSideMenuItem; parent is not null; parent = parent.Parent as RiceSideMenuItem)
+        MarkSelectionPath(selected?.Parent as RiceSideMenuItem);
+    }
+
+    private void MarkSelectionPath(RiceSideMenuItem? closest)
+    {
+        for (var parent = closest; parent is not null; parent = parent.Parent as RiceSideMenuItem)
         {
             parent.HasSelectedChild = true;
             parent.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);

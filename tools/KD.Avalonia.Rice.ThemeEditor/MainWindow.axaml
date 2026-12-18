@@ -64,7 +64,7 @@
     <Style Selector="TextBlock.hint, TextBlock.derived">
       <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />
     </Style>
-    <!-- Gradient preview: the theme list turns translucent like the side menu of an app. -->
+    <!-- Gradient preview: the theme list turns translucent in the chrome color. -->
     <Style Selector="rice|RiceWindow:gradient Border#ThemesPane">
       <Setter Property="Background" Value="{DynamicResource RiceGradientChromeBrush}" />
     </Style>

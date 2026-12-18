@@ -143,7 +143,7 @@ AppBuilder.Configure<App>()
   (`new CornerRadius(0)` = square), or `CornerRadius` on a single `RiceWindow`. Corners are square when maximized
   and when the platform cannot draw transparent windows (e.g. X11 without a compositor).
 - Windows have a gradient background by default: soft blobs of the accent and a lighter and a darker shade of it, the
-  side menu, cards and panels are translucent over it. `RiceOptions.WindowMaterial = RiceWindowMaterial.Solid` (or
+  cards and panels are translucent over it. `RiceOptions.WindowMaterial = RiceWindowMaterial.Solid` (or
   `Material="Solid"` on a single window) gives the plain theme background, `AnimateWindowBackground` lets the blobs
   drift, see [Gradient background](docs/rice-window.md#gradient-background).
 - Buttons are a bit rounder (`RiceButtonCornerRadius`, 8 px) than the inputs (`ControlCornerRadius`, 6 px).
@@ -195,6 +195,8 @@ AppBuilder.Configure<App>()
 - The hamburger button (`ShowCollapseButton`) toggles `IsCollapsed`: only the icons stay visible (width animates from
   `ExpandedWidth` to `CollapsedWidth`), the items keep working and show their text as tool tip. Sub items are hidden
   then; clicking a parent opens the menu with that parent expanded.
+- `IsIconOnly` keeps the menu collapsed to its icons: it cannot be opened, sub items are listed in a flyout.
+- The menu has no background of its own, the window background runs on behind it.
 - `Header` and `Footer` are optional. Items in the footer are not selectable; they raise `Click` / run `Command`.
 - `IsCollapsed` is inherited, so custom header/footer content can react to it as well.
 

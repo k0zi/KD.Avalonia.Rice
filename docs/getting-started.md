@@ -119,7 +119,7 @@ The current theme is exposed as resources; use them with `DynamicResource` so th
 | `RiceForegroundBrush`, `RiceForegroundMutedBrush` | Text, secondary text |
 | `RiceBorderBrush` | Separators and frames |
 | `RiceTimelineRailBrush` | Line of the [timeline](rice-timeline.md); translucent, so it shows on gradient windows too |
-| `RiceTitleBarBackgroundBrush`, `RiceTitleBarForegroundBrush`, `RiceTitleBarHoverBrush` | Side menu (chrome); the title bar itself blends into the window background |
+| `RiceTitleBarBackgroundBrush`, `RiceTitleBarForegroundBrush`, `RiceTitleBarHoverBrush` | Chrome color for bars of your own; the title bar, side menu and activity bar blend into the window background |
 | `RiceDangerBrush`, `RiceDangerForegroundBrush` | Destructive actions, errors, and the text on them |
 | `RiceSuccessBrush`, `RiceSuccessForegroundBrush` | Success states and the text on them |
 | `RiceWarningBrush`, `RiceWarningForegroundBrush` | Warnings and the text on them |
@@ -130,7 +130,7 @@ The current theme is exposed as resources; use them with `DynamicResource` so th
 | `RiceHoverBrush`, `RiceSelectedRowBrush` | Row under the pointer, selected row (lists, property grid, command palette) |
 | `RiceTextHighlightBrush`, `RiceTextCurrentHighlightBrush` | Found text in a [Markdown view](rice-markdown.md) (`HighlightText`) and its current place |
 | `RiceHoverStrongBrush` | Pressed state of flat buttons on any background (title bar buttons) |
-| `RiceGradientChromeBrush`, `RiceGradientSurfaceBrush`, `RiceGradientBorderBrush` | Translucent side menu, surface and outline colors of [gradient windows](rice-window.md#gradient-background) |
+| `RiceGradientChromeBrush`, `RiceGradientSurfaceBrush`, `RiceGradientBorderBrush` | Translucent chrome, surface and outline colors of [gradient windows](rice-window.md#gradient-background) |
 | `RiceGradient1Color`, `RiceGradient2Color`, `RiceGradient3Color` | Colors (not brushes) of the blobs of [gradient windows](rice-window.md#gradient-background) |
 | `RiceSkeletonBrush`, `RiceSkeletonHighlightBrush` | Loading placeholders and the band sweeping over them |
 | `RiceDiffAddedBrush`, `RiceDiffRemovedBrush`, `RiceDiffAddedWordBrush`, `RiceDiffRemovedWordBrush`, `RiceDiffAddedMarkBrush`, `RiceDiffRemovedMarkBrush`, `RiceDiffEmptyBrush` | Added / removed lines and words of the [diff view](rice-diff.md) |

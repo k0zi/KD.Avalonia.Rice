@@ -387,10 +387,11 @@ public sealed class ThemeManager : INotifyPropertyChanged
         // Window background for blurred windows (AcrylicBlur, Mica): the theme background, translucent enough
         // for the blur to show through, opaque enough to keep the text readable.
         target["RiceWindowTranslucentBackgroundBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Background, 0xC0));
-        // Side menu states are accent tints of the title bar color. The idle brush is the same color fully
+        // Side menu (and activity bar) states are translucent accent tints: they fit the window background, its
+        // gradient and a color set on the control alike. The idle brush is the same color fully
         // transparent, so the background transition does not fade through white (Transparent is #00FFFFFF).
-        Color MenuTint(double amount) => ColorMath.Blend(p.TitleBarBackground, p.Accent, amount);
-        target["RiceSideMenuItemBackgroundBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.TitleBarBackground, 0));
+        Color MenuTint(double amount) => ColorMath.WithAlpha(p.Accent, (byte)Math.Round(amount * 255));
+        target["RiceSideMenuItemBackgroundBrush"] = new SolidColorBrush(MenuTint(0));
         target["RiceSideMenuItemHoverBrush"] = new SolidColorBrush(MenuTint(p.IsDark ? 0.10 : 0.07));
         target["RiceSideMenuItemPressedBrush"] = new SolidColorBrush(MenuTint(p.IsDark ? 0.16 : 0.11));
         target["RiceSideMenuItemSelectedBrush"] = new SolidColorBrush(MenuTint(p.IsDark ? 0.22 : 0.15));
@@ -517,7 +518,7 @@ public sealed class ThemeManager : INotifyPropertyChanged
         target["RiceTimelineRailBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x50 : (byte)0x48));
         target["RiceHoverStrongBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x28 : (byte)0x1C));
 
-        // Gradient windows: translucent versions of the side menu and surface colors, so the blobs show through them.
+        // Gradient windows: translucent versions of the chrome and surface colors, so the blobs show through them.
         target["RiceGradientChromeBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.TitleBarBackground, p.IsDark ? (byte)0x80 : (byte)0x90));
         target["RiceGradientSurfaceBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Surface, p.IsDark ? (byte)0xB0 : (byte)0xC8));
         target["RiceGradientBorderBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x30 : (byte)0x26));

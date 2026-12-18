@@ -98,13 +98,13 @@ clicks themselves.
 
 ## Gradient background
 
-The title bar has no band of its own: it blends into the window background, and only the side menu keeps the
-theme's chrome color (`RicePalette.TitleBarBackground`). By default (`Material="Gradient"`) three large, soft pastel
+The title bar has no band of its own: it blends into the window background, as do the side menu and the activity
+bar. By default (`Material="Gradient"`) three large, soft pastel
 blobs in the accent and a lighter and a darker shade of it melt into the window background. It is drawn by the window
 itself, so it looks the same on every platform. With `IsBackgroundAnimated="True"` the blobs drift slowly (one cycle a
 minute).
 
-The large surfaces of the Rice controls (side menu, cards, tab views, property grid, ribbon, scheduler, dock panes,
+The large surfaces of the Rice controls (cards, tab views, property grid, ribbon, scheduler, dock panes,
 diagrams) turn translucent, so the colors show through them. Inputs, buttons and popups stay solid, so they remain
 readable.
 
@@ -120,7 +120,7 @@ The `:gradient` pseudo class is set while the gradient is in effect. Your own st
 </Style>
 ```
 
-Brushes: `RiceGradientChromeBrush` (side menu), `RiceGradientSurfaceBrush` (cards, panels), `RiceGradientBorderBrush`
+Brushes: `RiceGradientChromeBrush` (`RicePalette.TitleBarBackground`, for bars of your own), `RiceGradientSurfaceBrush` (cards, panels), `RiceGradientBorderBrush`
 (window outline). Colors: `RiceGradient1Color`, `RiceGradient2Color`,
 `RiceGradient3Color` (the blobs, translucent). They come from `RicePalette.Gradient1`–`Gradient3`, by default pastels
 (saturation capped, drawn towards the background) of the accent and its shades 12% lighter and darker (same hue); a theme can set its own (the [theme editor](../tools/KD.Avalonia.Rice.ThemeEditor/README.md)
