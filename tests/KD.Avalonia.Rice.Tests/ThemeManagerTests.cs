@@ -329,4 +329,47 @@ public class ThemeManagerTests
             dir.Delete(recursive: true);
         }
     }
+
+    private sealed class MemoryStore : IThemeStore
+    {
+        public ThemeSettings Settings { get; set; } = new();
+
+        public ThemeSettings Load() => Settings;
+
+        public void Save(ThemeSettings settings) => Settings = settings;
+    }
+
+    [Fact]
+    public void The_choice_is_kept_in_the_apps_own_store()
+    {
+        WithFonts([], _ =>
+        {
+            var manager = ThemeManager.Instance;
+            var store = new MemoryStore { Settings = new ThemeSettings("nord") };
+            var folder = Path.Combine(Path.GetTempPath(), $"rice-unused-{Guid.NewGuid():N}");
+            manager.Configure(new RiceOptions { ThemeStore = store, StorageFolder = folder });
+            Assert.Equal("nord", manager.CurrentTheme.Id);
+
+            manager.SetTheme("dracula");
+            Assert.Equal("dracula", store.Settings.ThemeId);
+            Assert.False(Directory.Exists(folder));
+
+            // E.g. another user signed in.
+            store.Settings = new ThemeSettings("nord");
+            manager.Reload();
+            Assert.Equal("nord", manager.CurrentTheme.Id);
+        });
+    }
+
+    [Fact]
+    public void State_colors_can_be_read_as_text_in_every_theme()
+    {
+        foreach (var theme in BuiltInThemes.All)
+            foreach (var p in new[] { theme.Light, theme.Dark })
+                foreach (var color in new[] { p.Success, p.Warning, p.Danger })
+                {
+                    var text = ColorMath.Readable(color, p.Foreground, p.Background, p.Surface);
+                    Assert.True(ColorMath.ContrastRatio(text, p.Background) >= 4.5 && ColorMath.ContrastRatio(text, p.Surface) >= 4.5, $"{theme.Id}: {color} {text}");
+                }
+    }
 }

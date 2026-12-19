@@ -56,6 +56,38 @@ public class CodeHighlighterTests
     }
 
     [Fact]
+    public void Il_directives_labels_opcodes_and_types()
+    {
+        var tokens = Tokens("""
+            .method public hidebysig instance void Run () cil managed
+            {
+                // body
+                IL_0000: ldarg.0
+                IL_0001: ldstr "hi"
+                IL_0006: call instance void [System.Runtime]System.Object::.ctor()
+                IL_000b: ldc.i4.s 42
+                IL_000d: ret
+            }
+            """, "il");
+
+        Assert.True(CodeHighlighter.IsSupported("msil"));
+        Assert.Contains((".method", CodeTokenKind.Keyword), tokens);
+        Assert.Contains(("hidebysig", CodeTokenKind.Keyword), tokens);
+        Assert.Contains(("managed", CodeTokenKind.Keyword), tokens);
+        Assert.Contains(("// body", CodeTokenKind.Comment), tokens);
+        Assert.Contains(("IL_0000", CodeTokenKind.Attribute), tokens);
+        Assert.Contains(("ldarg.0", CodeTokenKind.Operator), tokens);
+        Assert.Contains(("ldc.i4.s", CodeTokenKind.Operator), tokens);
+        Assert.Contains(("call", CodeTokenKind.Operator), tokens);
+        Assert.Contains(("ret", CodeTokenKind.Operator), tokens);
+        Assert.Contains(("\"hi\"", CodeTokenKind.String), tokens);
+        Assert.Contains(("[System.Runtime]", CodeTokenKind.Type), tokens);
+        Assert.Contains(("42", CodeTokenKind.Number), tokens);
+        // A name is not an opcode: only the first word of an instruction line is one.
+        Assert.DoesNotContain(tokens, t => t.Text == "Run");
+    }
+
+    [Fact]
     public void Unknown_language_is_plain_and_tokens_do_not_overlap()
     {
         Assert.Empty(CodeHighlighter.Highlight("anything", "brainfuck"));

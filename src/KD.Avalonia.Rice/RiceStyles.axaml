@@ -41,6 +41,9 @@
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceDockLayout.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/Diffs/RiceDiffView.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/Scheduling/RiceScheduler.Theme.axaml" />
+        <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/Scheduling/RiceResourceTimeline.Theme.axaml" />
+        <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/OrgCharts/RiceOrgChart.Theme.axaml" />
+        <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/Pivot/RicePivotGrid.Theme.axaml" />
       </ResourceDictionary.MergedDictionaries>
       <!-- Fluent's corner radius for text boxes, combo boxes, check boxes, ... -->
       <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>

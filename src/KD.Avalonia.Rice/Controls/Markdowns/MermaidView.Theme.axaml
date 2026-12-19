@@ -23,6 +23,7 @@
                                   MaxZoom="{TemplateBinding MaxZoom}"
                                   IsSelectionEnabled="{TemplateBinding IsSelectionEnabled}"
                                   ShowGrid="{TemplateBinding ShowGrid}"
+                                  ShowDiagramColors="{TemplateBinding ShowDiagramColors}"
                                   Zoom="{Binding Zoom, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                   SelectedElement="{Binding SelectedElement, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
 

@@ -7,9 +7,9 @@
       <TextBlock FontSize="24" FontWeight="SemiBold" Text="Calendar" />
       <TextBlock TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
                  Foreground="{DynamicResource RiceForegroundMutedBrush}"
-                 Text="RiceScheduler: month, week and day views. Drag an event to another day or time, drag the bottom edge of a block to resize it, double click an empty slot to add an event, double click an event to open it. PageUp / PageDown page, Home goes to today." />
+                 Text="RiceScheduler: month, week, day and year views. Drag an event to another day or time, drag the bottom edge of a block to resize it, double click an empty slot to add an event, double click an event to open it, drag over empty days to select them. PageUp / PageDown page, Home goes to today." />
       <TextBlock Name="ChangeInfo" FontSize="12" Foreground="{DynamicResource RiceForegroundMutedBrush}" />
     </StackPanel>
-    <sched:RiceScheduler Name="Scheduler" />
+    <sched:RiceScheduler Name="Scheduler" AvailableViews="All" CanSelectRange="True" />
   </DockPanel>
 </UserControl>

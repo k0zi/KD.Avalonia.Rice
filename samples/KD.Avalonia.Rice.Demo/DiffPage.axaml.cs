@@ -99,6 +99,14 @@ public partial class DiffPage : UserControl
             await clipboard.SetTextAsync(Diff.ToUnifiedDiff());
             RiceToast.ShowSuccess("The unified diff is on the clipboard.");
         };
+        // The diff edits its new text; the editor below shows it too.
+        Diff.NewTextEdited += (_, e) => NewEditor.Text = e.Text;
+        Diff.TextHovered += (_, e) =>
+        {
+            if (e.Word.Length > 0)
+                e.ToolTip = $"{e.Word} — {(e.Side == DiffSide.Old ? "original" : "working copy")}, line {e.Line}";
+        };
+        Diff.NavigationRequested += (_, e) => RiceToast.ShowInfo($"Go to the declaration of {e.Word}");
         Diff.LineClicked += (_, e) =>
             RiceToast.ShowInfo($"{(e.Side == DiffSide.Old ? "Original" : "Modified")} lines {e.Lines}: {e.Text.Split('\n')[0].Trim()}");
     }

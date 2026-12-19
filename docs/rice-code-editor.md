@@ -16,7 +16,7 @@ the caret's line highlighted, plus the usual editor keys. The colors come from a
 ```
 
 `Language` takes the names of the Markdown info strings: `cs` / `csharp`, `xaml` / `xml` / `html` / `axaml`, `json`,
-`js` / `ts`, `py`, `bash` / `sh`, `sql`, `yaml`, `plantuml`, `mermaid`, and the languages registered with
+`js` / `ts`, `py`, `bash` / `sh`, `sql`, `yaml`, `plantuml`, `mermaid`, `il` / `msil`, and the languages registered with
 `CodeDecorators.Register`. Other values (or `null`) show plain text. `Decorator` colors with a decorator of its own, and
 `Decorations` marks ranges (errors, warnings, search hits) with a tool tip; see [Code decorators](rice-code-view.md#writing-a-decorator).
 
@@ -35,7 +35,7 @@ the text does not wrap (`TextWrapping="Wrap"` works too: wrapped rows get no lin
 | Ctrl+/ | Comments the lines out (at their smallest indentation), or removes the comment when every line has it. |
 | Ctrl+Z | Undo; every command above is one step. |
 
-The line comment comes from the language: `//` (C#, JavaScript), `#` (Python, Bash, YAML), `--` (SQL), `'` (PlantUML),
+The line comment comes from the language: `//` (C#, JavaScript, IL), `#` (Python, Bash, YAML), `--` (SQL), `'` (PlantUML),
 `%%` (Mermaid); XML and JSON have none. `LineComment` sets another one, e.g. `;` for INI files.
 `ToggleLineComment()` does the same as Ctrl+/ from code (e.g. from a menu).
 

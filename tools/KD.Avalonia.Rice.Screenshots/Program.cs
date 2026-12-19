@@ -11,6 +11,8 @@ using Avalonia.VisualTree;
 using KD.Avalonia.Rice;
 using KD.Avalonia.Rice.Controls;
 using KD.Avalonia.Rice.Controls.AiChat;
+using KD.Avalonia.Rice.Controls.OrgCharts;
+using KD.Avalonia.Rice.Controls.Scheduling;
 using KD.Avalonia.Rice.Demo;
 using KD.Avalonia.Rice.Dialogs;
 using KD.Avalonia.Rice.Notifications;
@@ -21,7 +23,8 @@ namespace KD.Avalonia.Rice.Screenshots;
 
 /// <summary>
 /// Opens the demo window headless, selects every page of the side menu and saves it as a PNG.
-/// Usage: dotnet run --project tools/KD.Avalonia.Rice.Screenshots [-- output folder] (default: docs/images).
+/// Usage: dotnet run --project tools/KD.Avalonia.Rice.Screenshots [-- output folder [file …]] (default: docs/images, all).
+/// With file names (e.g. "scheduler dialog-overlay") only those of <see cref="Pages"/> and <see cref="Scenes"/> are saved.
 /// </summary>
 internal static class Program
 {
@@ -50,7 +53,36 @@ internal static class Program
         ("CodeViewItem", "code-view"),
         ("DockLayoutItem", "dock-layout"),
         ("SchedulerItem", "scheduler"),
+        ("ResourceTimelineItem", "resource-timeline"),
+        ("OrgChartItem", "org-chart"),
+        ("PivotGridItem", "pivot-grid"),
         ("DiffItem", "diff"),
+    ];
+
+    // Pages after a few steps: file name, side menu item and the steps.
+    private static readonly (string File, string Item, Action<MainWindow> Steps)[] Scenes =
+    [
+        ("dialog-overlay", "DialogsItem", window => _ = RiceDialog.ShowAsync(new DialogOptions
+        {
+            Title = "Delete files",
+            Message = "Delete the selected files? They are moved to the trash.",
+            Icon = DialogIcon.Question,
+            Presentation = DialogPresentation.Overlay,
+            Buttons = DialogButtons.YesNoCancel.ToButtons(),
+        }, window)),
+        ("scheduler-year", "SchedulerItem", window =>
+        {
+            var scheduler = Find<RiceScheduler>(window);
+            scheduler.ViewMode = SchedulerViewMode.Year;
+            scheduler.SelectedRange = new SchedulerRange(DateTime.Today.AddDays(2), DateTime.Today.AddDays(9), true);
+        }),
+        ("resource-timeline-quarter", "ResourceTimelineItem", window => Find<RiceResourceTimeline>(window).Scale = TimelineScale.Quarter),
+        ("org-chart-horizontal", "OrgChartItem", window =>
+        {
+            window.GetVisualDescendants().OfType<RiceSegmentedControl>().First(c => c.Name == "OrientationSwitch").SelectedIndex = 1;
+            Settle();
+            Find<RiceOrgChart>(window).ZoomToFit();
+        }),
     ];
 
     // Themes shown side by side on the home page, light and dark.
@@ -62,6 +94,8 @@ internal static class Program
     {
         var output = Path.GetFullPath(args.Length > 0 ? args[0] : Path.Combine(FindRepoRoot(), "docs", "images"));
         Directory.CreateDirectory(output);
+        var files = args.Skip(1).ToHashSet();
+        bool Wanted(string file) => files.Count == 0 || files.Contains(file);
 
         AppBuilder.Configure<App>()
             .UseSkia()
@@ -85,14 +119,30 @@ internal static class Program
         {
             app.RequestedThemeVariant = variant;
             var suffix = variant == ThemeVariant.Dark ? "-dark" : "";
-            foreach (var (item, file) in Pages)
+            foreach (var (item, file) in Pages.Where(p => Wanted(p.File)))
             {
                 menu.SelectedItem = window.FindControl<RiceSideMenuItem>(item);
                 Settle();
                 Save(window, Path.Combine(output, file + suffix + ".png"));
             }
+            foreach (var (file, item, steps) in Scenes.Where(s => Wanted(s.File)))
+            {
+                var scene = Open(item);
+                steps(scene);
+                Settle();
+                Save(scene, Path.Combine(output, file + suffix + ".png"));
+                scene.Close();
+            }
+            if (files.Count > 0)
+                continue;
             CaptureOverlays(output, suffix);
             CaptureAiChat(output, suffix);
+        }
+
+        if (files.Count > 0)
+        {
+            window.Close();
+            return 0;
         }
 
         menu.SelectedItem = window.FindControl<RiceSideMenuItem>("HomeItem");
@@ -275,6 +325,8 @@ internal static class Program
         window.GetVisualDescendants().OfType<RiceGroupBox>().First(g => Equals(g.Header, groupBoxHeader)).BringIntoView();
         Settle();
     }
+
+    private static T Find<T>(Window window) where T : Control => window.GetVisualDescendants().OfType<T>().First();
 
     private static MainWindow Open(string item)
     {

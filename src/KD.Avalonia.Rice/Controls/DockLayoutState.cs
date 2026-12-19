@@ -121,11 +121,12 @@ internal static class DockStateConverter
     }
 }
 
-/// <summary>Persists a dock layout to <c>$XDG_CONFIG_HOME/&lt;appId&gt;/layouts/&lt;key&gt;.json</c>.</summary>
-internal sealed class DockLayoutStore(string appId, string key)
+/// <summary>Persists a dock layout to <c>layouts/&lt;key&gt;.json</c> in the options' storage folder.</summary>
+internal sealed class DockLayoutStore(string folder, string key)
 {
-    private readonly string _path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), appId, "layouts", SafeFileName(key) + ".json");
+    private readonly string _path = Path.Combine(folder, "layouts", SafeFileName(key) + ".json");
+
+    internal string FilePath => _path;
 
     private static string SafeFileName(string key) =>
         string.Concat(key.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c is '/' or '\\' ? '_' : c));

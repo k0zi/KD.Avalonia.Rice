@@ -51,4 +51,22 @@ public sealed class RiceOptions
     /// Defaults to true.
     /// </summary>
     public bool FollowSystemHighContrast { get; set; } = true;
+
+    /// <summary>
+    /// Folder Rice saves to: the chosen theme and font (<c>rice.json</c>) and the dock layouts (<c>layouts/</c>).
+    /// Null, the default, means <c>&lt;ApplicationData&gt;/&lt;AppId&gt;</c> (<c>~/.config/…</c> on Linux,
+    /// <c>%APPDATA%\…</c> on Windows). A portable app sets a folder beside itself, so nothing is written to the profile.
+    /// </summary>
+    public string? StorageFolder { get; set; }
+
+    /// <summary>
+    /// Keeps the chosen theme and font somewhere else than in <c>rice.json</c>, e.g. in the browser or on a server.
+    /// Null, the default, means the file in the <see cref="StorageFolder"/>.
+    /// </summary>
+    public IThemeStore? ThemeStore { get; set; }
+
+    /// <summary>The folder Rice saves to: <see cref="StorageFolder"/>, or the app's folder under ApplicationData.</summary>
+    internal string ConfigFolder => StorageFolder is { Length: > 0 } folder
+        ? Path.GetFullPath(folder)
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.AppId);
 }

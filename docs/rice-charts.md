@@ -57,7 +57,7 @@ Assigning a new data object replays the animation, and so does `Replay()`.
 | `RiceDivergingBarChart` | `Data`, signed values stacked out from a central zero line, the first negative series outermost (Likert scales) | |
 | `RiceLineChart` | `Data`, a line per series | `IsSmooth`, `ShowMarkers` (`true`) |
 | `RiceAreaChart` | `Data`, filled lines | `IsSmooth`, `IsStacked` |
-| `RiceRadarChart` | `Data`, a polygon per series, a spoke per category (≥ 3) | `IsFilled` (`true`) |
+| `RiceRadarChart` | `Data`, a polygon per series, a spoke per category (≥ 3) | `IsFilled` (`true`), `Minimum` (NaN = 0) and `Maximum` (NaN = auto): the values at the center and the edge, e.g. 1 and 5 for ratings |
 | `RicePieChart` | `Slices` (`IList<ChartSlice>`) | legend on the right by default |
 | `RiceDonutChart` | `Slices` | `InnerRadiusRatio` (`0.62`), `CenterText` (default: the total), `CenterLabel` |
 | `RicePyramidChart` | `Slices`, layer heights follow the values, first at the top | |
@@ -65,7 +65,7 @@ Assigning a new data object replays the animation, and so does `Replay()`.
 | `RiceScatterChart` | `Series` (`IList<ChartPointSeries>`) | |
 | `RiceBubbleChart` | `Series`; the bubble area follows `ChartPoint.Size` | |
 | `RiceTreeMapChart` | `Nodes` (`IList<TreeMapNode>`): areas follow the values; a node with `Children` is a group, drawn under its label with its children inside, its value the sum of theirs | |
-| `RiceHeatmapChart` | `Data` (`HeatmapData`: column labels, rows of values; `NaN` = empty) | |
+| `RiceHeatmapChart` | `Data` (`HeatmapData`: column labels, rows of values; `NaN` = empty) | `Minimum`, `Maximum` (NaN = from the data): the values of the faintest and the strongest color, so several heatmaps compare; `CellColorSelector` |
 | `RiceWaterfallChart` | `Steps` (`IList<WaterfallStep>`): changes from the running total; `IsTotal` bars from zero | |
 | `RiceHistogramChart` | `Values` (`IList<double>`, raw values) | `BinCount` (0 = auto), `BinWidth` (NaN = auto), `Bins` |
 | `RiceGanttChart` | `Tasks` (`IList<GanttTask>`): group, start, end, progress, `DependsOn`; `End == Start` is a milestone | `ShowToday` (`true`) |
@@ -115,7 +115,13 @@ Assigning a new data object replays the animation, and so does `Replay()`.
 
 The series take the theme's chart colors, `RiceChartSeries0Brush` … `RiceChartSeries7Brush`. The first one is the
 accent. Use `Color` on a `ChartSeries`, `ChartSlice`, `ChartPointSeries`, `TreeMapNode`, `GanttTask` or `GaugeBand` to give it its
-own color. The other brushes are:
+own color. A heatmap whose values are states rather than amounts takes a color per cell; null keeps the scale's color:
+
+```csharp
+heatmap.CellColorSelector = cell => cell.Value switch { 1 => Colors.SeaGreen, 2 => Colors.Orange, _ => null };
+```
+
+The other brushes are:
 
 | Brush | Used for |
 |-------|----------|
@@ -162,11 +168,11 @@ In type names, case, spaces, dashes and underscores do not matter, so `stackedCo
 
 | `type` | Data |
 |--------|------|
-| `column`, `clusteredColumn`, `stackedColumn` (`percent`), `stackedColumn100`, `bar`, `clusteredBar`, `stackedBar` (`percent`), `stackedBar100`, `divergingBar`, `line` (`smooth`, `markers`), `area` (`smooth`, `stacked`), `stackedArea`, `radar` (`filled`) | `categories` and `series: [{name, values, color}]`, or `values` for a single series |
+| `column`, `clusteredColumn`, `stackedColumn` (`percent`), `stackedColumn100`, `bar`, `clusteredBar`, `stackedBar` (`percent`), `stackedBar100`, `divergingBar`, `line` (`smooth`, `markers`), `area` (`smooth`, `stacked`), `stackedArea`, `radar` (`filled`, `min`, `max`) | `categories` and `series: [{name, values, color}]`, or `values` for a single series |
 | `pie`, `donut` (`innerRadius`, `centerText`, `centerLabel`), `pyramid`, `funnel` | `slices: [{label, value, color}]`, or `categories` + `values`, or `data: {"label": value}` |
 | `scatter`, `bubble` | `series: [{name, points}]` or `points`. A point is `[x, y]`, `[x, y, size]` or `{x, y, size, label}`. |
 | `treemap` | `nodes: [{label, value, color, children}]`, or `data: {"label": value, "group": {"label": value}}` |
-| `heatmap` | `columns` and `rows: [{label, values}]` (`null` = empty cell) |
+| `heatmap` (`min`, `max`) | `columns` and `rows: [{label, values}]` (`null` = empty cell) |
 | `waterfall` | `steps: [{label, value, total}]` |
 | `histogram` | `values`, `bins`, `binWidth` |
 | `gantt` (`today`) | `tasks: [{name, group, start, end or days, progress, dependsOn, color}]`, dates as `yyyy-MM-dd` |

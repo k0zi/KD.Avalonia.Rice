@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls;assembly=KD.Avalonia.Rice"
+             xmlns:pivot="clr-namespace:KD.Avalonia.Rice.Controls.Pivot;assembly=KD.Avalonia.Rice"
+             x:Class="KD.Avalonia.Rice.Demo.PivotGridPage">
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,16">
+      <TextBlock FontSize="24" FontWeight="SemiBold" Text="Pivot grid" />
+      <TextBlock TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
+                 Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                 Text="RicePivotGrid: records summed up by row and column fields. Click a header to order by it, a group to close it, double click a number to see its records. Ctrl + C copies the selected cells." />
+      <WrapPanel ItemSpacing="12" LineSpacing="8">
+        <rice:RiceSegmentedControl Name="AggregateSwitch" SelectedIndex="0">
+          <rice:RiceSegmentedItem Content="Hours" />
+          <rice:RiceSegmentedItem Content="Average" />
+          <rice:RiceSegmentedItem Content="Entries" />
+        </rice:RiceSegmentedControl>
+        <CheckBox Name="HeatBox" Content="Heat" IsChecked="True" />
+        <CheckBox Name="TotalsBox" Content="Totals" IsChecked="True" />
+        <Button Name="ExpandButton" Content="Expand all" />
+        <Button Name="CollapseButton" Content="Collapse all" />
+        <Button Name="CsvButton" Content="Copy as CSV" />
+      </WrapPanel>
+    </StackPanel>
+    <pivot:RicePivotGrid Name="Grid" />
+  </DockPanel>
+</UserControl>

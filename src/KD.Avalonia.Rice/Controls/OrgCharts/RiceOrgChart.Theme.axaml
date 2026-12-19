@@ -1,0 +1,126 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:org="clr-namespace:KD.Avalonia.Rice.Controls.OrgCharts"
+                    xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
+  <ControlTheme x:Key="{x:Type org:RiceOrgChart}" TargetType="org:RiceOrgChart">
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+    <Setter Property="Background" Value="{DynamicResource RiceBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="True">
+          <Panel>
+            <!-- Transparent rather than empty, so dragging works beside the cards too. -->
+            <Panel Name="PART_Viewport" Background="Transparent" ClipToBounds="True" />
+            <Border Name="PART_ZoomBar" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12" Padding="3"
+                    CornerRadius="10" BorderThickness="1"
+                    Background="{DynamicResource RiceSurfaceBrush}"
+                    BorderBrush="{DynamicResource RiceBorderBrush}"
+                    BoxShadow="{DynamicResource RiceCardShadow2}"
+                    IsVisible="{TemplateBinding ShowZoomControls}">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Name="PART_ZoomOutButton" Classes="org-zoom">
+                  <mi:MaterialIcon Kind="Minus" Width="16" Height="16" />
+                </Button>
+                <Button Name="PART_ResetZoomButton" Classes="org-zoom" MinWidth="54">
+                  <TextBlock FontSize="12" HorizontalAlignment="Center"
+                             Text="{Binding Zoom, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0:P0}}" />
+                </Button>
+                <Button Name="PART_ZoomInButton" Classes="org-zoom">
+                  <mi:MaterialIcon Kind="Plus" Width="16" Height="16" />
+                </Button>
+                <Button Name="PART_ZoomToFitButton" Classes="org-zoom">
+                  <mi:MaterialIcon Kind="FitToScreenOutline" Width="16" Height="16" />
+                </Button>
+              </StackPanel>
+            </Border>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ Button.org-zoom">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="8,5" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type org:RiceOrgChartNode}" TargetType="org:RiceOrgChartNode">
+    <!-- The button and the shadow reach over the edge. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+    <Setter Property="Background" Value="{DynamicResource RiceOrgChartNodeBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RiceOrgChartNodeBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="PART_Card"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  BoxShadow="{DynamicResource RiceCardShadow1}">
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Margin="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+          <!-- A ring over the card, so selecting does not move its content. -->
+          <Border Name="PART_Ring" BorderBrush="{DynamicResource RiceAccentBrush}" BorderThickness="2"
+                  CornerRadius="{TemplateBinding CornerRadius}" IsVisible="False" IsHitTestVisible="False" />
+          <!-- Half below the card, on the line to the children; "+12" stands for the hidden ones. -->
+          <Button Name="PART_Toggle" MinWidth="22" Height="22" MinHeight="0" Padding="5,0" CornerRadius="11"
+                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-11"
+                  Background="{DynamicResource RiceOrgChartNodeBrush}"
+                  BorderBrush="{DynamicResource RiceOrgChartLineBrush}" BorderThickness="1"
+                  FontSize="11" FontWeight="SemiBold" Focusable="False" IsVisible="False"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:haschildren /template/ Button#PART_Toggle">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:horizontal /template/ Button#PART_Toggle">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,-11,0" />
+    </Style>
+    <Style Selector="^:stack /template/ Button#PART_Toggle">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="3,0,0,-11" />
+    </Style>
+    <Style Selector="^:selected /template/ Border#PART_Ring">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:droptarget">
+      <Setter Property="Background" Value="{DynamicResource RiceOrgChartDropBrush}" />
+    </Style>
+    <Style Selector="^:droptarget /template/ Border#PART_Ring">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
+    <!-- Picked up with the mouse, or cut with the keyboard. -->
+    <Style Selector="^:moving">
+      <Setter Property="Opacity" Value="0.65" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

@@ -26,6 +26,19 @@ public enum DockPosition
     Tab,
 }
 
+/// <summary>How the tool windows at the edges meet in the corners (<see cref="RiceDockLayout.EdgeArrangement"/>).</summary>
+public enum DockEdgeArrangement
+{
+    /// <summary>As declared and as the user docks them: the first pane takes its edge of the whole layout.</summary>
+    Free,
+
+    /// <summary>The top and bottom tool windows span the whole width, the side ones fit between them.</summary>
+    BottomFullWidth,
+
+    /// <summary>The side tool windows span the whole height, the top and bottom ones fit between them (ultrawide).</summary>
+    SidesFullHeight,
+}
+
 /// <summary>Size of a node in a split: pixels (tool windows) or a share of the rest (documents).</summary>
 internal readonly record struct DockLength(double Value, bool IsStar)
 {
@@ -148,8 +161,58 @@ internal sealed class DockModel
         return new DockModel(root);
     }
 
+    /// <summary>
+    /// Re-nests the tool windows around the document area so the corners belong to the sides
+    /// (<see cref="DockEdgeArrangement.SidesFullHeight"/>) or to the top and bottom; each keeps its edge, its size and
+    /// its order on that edge. False when they are so already (or arrangement is Free): nothing changes.
+    /// </summary>
+    public bool Arrange(DockEdgeArrangement arrangement)
+    {
+        if (arrangement == DockEdgeArrangement.Free)
+            return false;
+        var documents = DocumentRoot;
+        var edges = new List<(DockNode Node, DockSide Side)>(); // the outermost first
+        var core = Root;
+        while (core is DockSplitNode split && !split.IsDocument
+               && split.Children.FirstOrDefault(c => Walk(c).Contains(documents)) is { } center)
+        {
+            var at = split.Children.IndexOf(center);
+            var horizontal = split.Orientation == Orientation.Horizontal;
+            var before = split.Children.Take(at).ToList();
+            var after = split.Children.Skip(at + 1).Reverse().ToList();
+            // outer to inner on both sides: the first before the center and the last after it are the outermost
+            for (var i = 0; i < Math.Max(before.Count, after.Count); i++)
+            {
+                if (i < before.Count)
+                    edges.Add((before[i], horizontal ? DockSide.Left : DockSide.Top));
+                if (i < after.Count)
+                    edges.Add((after[i], horizontal ? DockSide.Right : DockSide.Bottom));
+            }
+            core = center;
+        }
+
+        static bool IsOuter(DockSide side, DockEdgeArrangement arrangement) =>
+            arrangement == DockEdgeArrangement.SidesFullHeight ? side is DockSide.Left or DockSide.Right : side is DockSide.Top or DockSide.Bottom;
+
+        var ordered = edges.Where(e => IsOuter(e.Side, arrangement)).Concat(edges.Where(e => !IsOuter(e.Side, arrangement))).ToList();
+        if (ordered.SequenceEqual(edges))
+            return false;
+
+        foreach (var node in edges.Select(e => e.Node).Append(core))
+        {
+            node.Parent?.Children.Remove(node);
+            node.Parent = null;
+        }
+        DockNode root = core;
+        root.Size = DockLength.Star();
+        for (var i = ordered.Count - 1; i >= 0; i--)
+            root = Wrap(root, ordered[i].Node, ordered[i].Side);
+        Root = root;
+        return true;
+    }
+
     // Puts a group at an edge of a node: into the node when it is a split of that direction, else in a new split.
-    private static DockNode Wrap(DockNode inner, DockGroupNode group, DockSide side)
+    private static DockNode Wrap(DockNode inner, DockNode group, DockSide side)
     {
         var orientation = OrientationOf(side);
         var first = side is DockSide.Left or DockSide.Top;

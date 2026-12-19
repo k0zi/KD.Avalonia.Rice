@@ -78,7 +78,8 @@ public class RiceToastHost : StackPanel
 
         // The overlay layer is a canvas: the container is sized to it, so the host can align to a corner.
         var host = new RiceToastHost();
-        var container = new Panel { Children = { host } };
+        // Above the dialogs and the command palette of the same layer.
+        var container = new Panel { Children = { host }, ZIndex = 1 };
         void Fit() => (container.Width, container.Height) = (layer.Bounds.Width, layer.Bounds.Height);
         layer.PropertyChanged += (_, e) =>
         {

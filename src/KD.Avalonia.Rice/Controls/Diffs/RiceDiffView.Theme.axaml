@@ -19,7 +19,7 @@
             <!-- Header: the two titles over their halves (one line when inline), the counts and the change buttons. -->
             <Border DockPanel.Dock="Top" Background="{DynamicResource RiceTrackBrush}"
                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="*,*,Auto" Margin="12,6,6,6">
+              <Grid Name="PART_HeaderGrid" ColumnDefinitions="*,*,Auto" Margin="12,6,6,6">
                 <StackPanel Name="PART_OldTitle" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                   <mi:MaterialIcon Kind="MinusBox" Width="16" Height="16"
                                    Foreground="{DynamicResource RiceDiffRemovedMarkBrush}" />
@@ -66,6 +66,8 @@
               <TextBlock Name="PART_IdenticalText" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8"
                          Padding="10,4" FontSize="12" Foreground="{DynamicResource RiceForegroundMutedBrush}"
                          Background="{DynamicResource RiceTrackBrush}" IsVisible="False" />
+              <!-- The line editor of IsNewTextEditable, over the line it edits. -->
+              <Canvas Name="PART_EditorLayer" ClipToBounds="True" />
             </Panel>
           </DockPanel>
         </Border>

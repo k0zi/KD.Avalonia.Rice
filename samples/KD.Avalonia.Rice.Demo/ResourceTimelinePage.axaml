@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sched="clr-namespace:KD.Avalonia.Rice.Controls.Scheduling;assembly=KD.Avalonia.Rice"
+             xmlns:demo="clr-namespace:KD.Avalonia.Rice.Demo"
+             x:Class="KD.Avalonia.Rice.Demo.ResourceTimelinePage">
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,16">
+      <TextBlock FontSize="24" FontWeight="SemiBold" Text="Resource timeline" />
+      <TextBlock TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
+                 Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                 Text="RiceResourceTimeline: a row per person, the days from left to right. Drag a bar to other days or to another person, drag its ends to resize it, drag over empty days to add one. Days with three or more people away are marked." />
+      <TextBlock Name="ChangeInfo" FontSize="12" Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+    </StackPanel>
+    <sched:RiceResourceTimeline Name="Timeline" ResourceHeader="Team" OverlapThreshold="3" IsReadOnly="False">
+      <sched:RiceResourceTimeline.ResourceTemplate>
+        <DataTemplate x:DataType="demo:TeamMember">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Role}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+          </StackPanel>
+        </DataTemplate>
+      </sched:RiceResourceTimeline.ResourceTemplate>
+    </sched:RiceResourceTimeline>
+  </DockPanel>
+</UserControl>

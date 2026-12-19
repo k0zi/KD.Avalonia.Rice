@@ -133,7 +133,9 @@ only the icons are visible; items keep working and show their text (string `Head
 - The hamburger button and the header are hidden, `IsCollapsed` is always true (setting it or `ToggleCollapsed()` has no
   effect). Turned off again, the menu returns to the `IsCollapsed` state it had.
 - Clicking a parent lists its sub items in a flyout next to it, deeper levels as sub menus. Choosing one selects it,
-  raises its `Click` and runs its `Command`. Items from an `ItemsSource` show no icon in the flyout.
+  raises its `Click` and runs its `Command`. Items from an `ItemsSource` show no icon in the flyout and are only
+  selected: handle `SelectedItem` / `SelectionChanged`, a `Click` or `Command` set by a style does not run.
+- Keyboard: ↑ / ↓ move between the icons; Enter, Space and → open the flyout of a parent.
 - For toggling tool panels, count badges or a bar on the right side see [`RiceActivityBar`](rice-activity-bar.md).
 
 ## Header and footer

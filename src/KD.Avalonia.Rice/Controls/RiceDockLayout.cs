@@ -16,6 +16,19 @@ using KD.Avalonia.Rice.Theming;
 
 namespace KD.Avalonia.Rice.Controls;
 
+/// <summary>Where a document group shows its tabs (<see cref="RiceDockLayout.DocumentTabPlacement"/>).</summary>
+public enum DocumentTabPlacement
+{
+    /// <summary>A row of tabs above the documents.</summary>
+    Top,
+
+    /// <summary>A column of tabs on the left of the documents.</summary>
+    Left,
+
+    /// <summary>A column of tabs on the right of the documents.</summary>
+    Right,
+}
+
 /// <summary>
 /// Docking layout like Visual Studio's: tool windows and documents (<see cref="RiceDockPane"/>s) in tab groups, split
 /// around a document area. Drag a pane by its title (the whole group) or tab: dock guides show where it can go – an
@@ -45,6 +58,25 @@ public class RiceDockLayout : TemplatedControl
     /// <summary>A tool window group shows its row of tabs even with one pane ("titled tabs"). Default false.</summary>
     public static readonly StyledProperty<bool> AlwaysShowToolTabsProperty =
         AvaloniaProperty.Register<RiceDockLayout, bool>(nameof(AlwaysShowToolTabs));
+
+    /// <summary>
+    /// Where the document groups show their tabs: in a row on top (the default), or in a column on the left or the
+    /// right, one tab under the other with its whole name.
+    /// </summary>
+    public static readonly StyledProperty<DocumentTabPlacement> DocumentTabPlacementProperty =
+        AvaloniaProperty.Register<RiceDockLayout, DocumentTabPlacement>(nameof(DocumentTabPlacement));
+
+    /// <summary>
+    /// How the tool windows at the edges meet in the corners: as declared and docked (<c>Free</c>, the default), the top
+    /// and bottom ones across the whole width, or the side ones down the whole height (an ultrawide screen). Each tool
+    /// window keeps its edge and size.
+    /// </summary>
+    public static readonly StyledProperty<DockEdgeArrangement> EdgeArrangementProperty =
+        AvaloniaProperty.Register<RiceDockLayout, DockEdgeArrangement>(nameof(EdgeArrangement));
+
+    /// <summary>The width of a column of document tabs (<see cref="DocumentTabPlacement"/> Left or Right). Default 200.</summary>
+    public static readonly StyledProperty<double> DocumentTabColumnWidthProperty =
+        AvaloniaProperty.Register<RiceDockLayout, double>(nameof(DocumentTabColumnWidth), 200);
 
     /// <summary>An auto hidden pane slides out when the pointer rests on its strip button. Default false (a click).</summary>
     public static readonly StyledProperty<bool> OpenAutoHiddenOnHoverProperty =
@@ -166,6 +198,27 @@ public class RiceDockLayout : TemplatedControl
     {
         get => GetValue(AlwaysShowToolTabsProperty);
         set => SetValue(AlwaysShowToolTabsProperty, value);
+    }
+
+    /// <inheritdoc cref="DocumentTabPlacementProperty"/>
+    public DocumentTabPlacement DocumentTabPlacement
+    {
+        get => GetValue(DocumentTabPlacementProperty);
+        set => SetValue(DocumentTabPlacementProperty, value);
+    }
+
+    /// <inheritdoc cref="EdgeArrangementProperty"/>
+    public DockEdgeArrangement EdgeArrangement
+    {
+        get => GetValue(EdgeArrangementProperty);
+        set => SetValue(EdgeArrangementProperty, value);
+    }
+
+    /// <inheritdoc cref="DocumentTabColumnWidthProperty"/>
+    public double DocumentTabColumnWidth
+    {
+        get => GetValue(DocumentTabColumnWidthProperty);
+        set => SetValue(DocumentTabColumnWidthProperty, value);
     }
 
     /// <inheritdoc cref="OpenAutoHiddenOnHoverProperty"/>
@@ -333,6 +386,7 @@ public class RiceDockLayout : TemplatedControl
     {
         if (_treeHost is null)
             return;
+        _model.Arrange(EdgeArrangement); // the corners as asked, whatever docked where
         var main = _model.MainDocumentGroup;
         // Views of nodes that are gone let go of the controls they show first (a control has one parent), and only
         // one view may hold the empty content.
@@ -394,8 +448,14 @@ public class RiceDockLayout : TemplatedControl
     {
         base.OnPropertyChanged(change);
         if ((change.Property == EmptyContentProperty || change.Property == AlwaysShowToolTabsProperty
-             || change.Property == KeepClosedPanesOnStripProperty) && _built)
+             || change.Property == KeepClosedPanesOnStripProperty || change.Property == DocumentTabPlacementProperty
+             || change.Property == DocumentTabColumnWidthProperty) && _built)
             Rebuild();
+        else if (change.Property == EdgeArrangementProperty && _built)
+        {
+            Rebuild();
+            OnLayoutChanged();
+        }
         else if (change.Property == OpenAutoHiddenOnHoverProperty && !change.GetNewValue<bool>())
         {
             _hoverTimer?.Stop();
@@ -895,7 +955,7 @@ public class RiceDockLayout : TemplatedControl
             button.Classes.Add("closed");
         if (_flyoutPane == pane)
             button.Classes.Add("open");
-        ToolTip.SetTip(button, pane.Header);
+        ToolTip.SetTip(button, ToolTip.GetTip(pane) ?? pane.Header); // the pane's own tip, such as its keys, else its name
         AutomationProperties.SetName(button, RiceDockTab.HeaderText(pane.Header));
         if (closed)
         {
@@ -1407,7 +1467,7 @@ public class RiceDockLayout : TemplatedControl
     }
 
     private DockLayoutStore? Store() =>
-        string.IsNullOrWhiteSpace(LayoutKey) ? null : new DockLayoutStore(ThemeManager.Instance.Options.AppInfo.AppId, LayoutKey);
+        string.IsNullOrWhiteSpace(LayoutKey) ? null : new DockLayoutStore(ThemeManager.Instance.Options.ConfigFolder, LayoutKey);
 
     internal IBrush? Brush(string key)
     {

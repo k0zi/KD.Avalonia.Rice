@@ -15,7 +15,7 @@
       <StackPanel Spacing="2">
         <TextBlock FontSize="24" FontWeight="SemiBold" Text="AI chat" />
         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource RiceForegroundMutedBrush}"
-                   Text="RiceAiChat with a simulated assistant. Try the suggestions, “/” for commands, “@” for files, the selectors under the prompt, and “Ask before edits” vs. “Accept edits”." />
+                   Text="RiceAiChat with a simulated assistant. Try the suggestions, “/” for commands, “@” for files, the selectors under the prompt, and “Ask before edits” vs. “Accept edits”. Type while it answers to queue a prompt; ↶ under your message goes back to it." />
       </StackPanel>
     </DockPanel>
     <ai:RiceAiChat Name="Chat" WelcomeIcon="{x:Static icons:MaterialIconKind.CreationOutline}"

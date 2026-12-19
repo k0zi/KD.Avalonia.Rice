@@ -46,6 +46,9 @@ internal static partial class FlowchartParser
         public Dictionary<string, MermaidSubgraph?> Membership { get; } = [];
         public Stack<MermaidSubgraph> Scopes { get; } = new();
         public List<MermaidSubgraph> AllSubgraphs { get; } = [];
+        public Dictionary<string, MermaidStyle> NodeStyles { get; } = [];
+        public List<(int[]? Links, MermaidStyle Style, int Line)> LinkStyles { get; } = [];
+        public List<(string Id, string Name, int Line)> ClassAssignments { get; } = [];
     }
 
     public static MermaidFlowchart Parse(string header, List<MermaidLine> lines, List<MermaidDiagnostic> diagnostics)
@@ -56,6 +59,8 @@ internal static partial class FlowchartParser
         foreach (var line in lines)
         {
             var text = line.Text;
+            if (ParseStyling(state, line))
+                continue;
             if (MermaidParser.IsStyling(text))
                 continue;
             if (text.StartsWith("direction ", StringComparison.Ordinal))
@@ -95,7 +100,102 @@ internal static partial class FlowchartParser
         foreach (var (id, subgraph) in state.Membership)
             if (subgraph is not null && chart.Find(id) is not null)
                 subgraph.Nodes.Add(id);
+        ApplyStyles(state);
         return chart;
+    }
+
+    [GeneratedRegex(@"^classDef\s+(?<names>[\w,-]+(?:\s*,\s*[\w-]+)*)\s+(?<style>.+)$")]
+    private static partial Regex ClassDefRegex();
+
+    [GeneratedRegex(@"^class\s+(?<ids>[^\s,]+(?:\s*,\s*[^\s,]+)*)\s+(?<name>[\w-]+)\s*;?$")]
+    private static partial Regex ClassRegex();
+
+    [GeneratedRegex(@"^style\s+(?<id>\S+)\s+(?<style>.+)$")]
+    private static partial Regex StyleRegex();
+
+    [GeneratedRegex(@"^linkStyle\s+(?<links>default|\d+(?:\s*,\s*\d+)*)\s+(?<style>.+)$")]
+    private static partial Regex LinkStyleRegex();
+
+    /// <summary><c>classDef</c>, <c>class</c>, <c>style</c> and <c>linkStyle</c>; false for any other line.</summary>
+    private static bool ParseStyling(State state, MermaidLine line)
+    {
+        var text = line.Text.TrimEnd(';');
+        if (ClassDefRegex().Match(text) is { Success: true } def)
+        {
+            var style = MermaidStyle.Parse(def.Groups["style"].Value);
+            foreach (var name in def.Groups["names"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                state.Chart.ClassDefinitions[name] = state.Chart.ClassDefinitions.TryGetValue(name, out var old) ? old.Merge(style) : style;
+            return true;
+        }
+        if (ClassRegex().Match(text) is { Success: true } cls)
+        {
+            foreach (var id in cls.Groups["ids"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                state.ClassAssignments.Add((id, cls.Groups["name"].Value, line.Number));
+            return true;
+        }
+        if (StyleRegex().Match(text) is { Success: true } st)
+        {
+            var id = st.Groups["id"].Value;
+            var style = MermaidStyle.Parse(st.Groups["style"].Value);
+            state.NodeStyles[id] = state.NodeStyles.TryGetValue(id, out var old) ? old.Merge(style) : style;
+            return true;
+        }
+        if (LinkStyleRegex().Match(text) is { Success: true } link)
+        {
+            var links = link.Groups["links"].Value;
+            int[]? indexes = links == "default" ? null
+                : links.Split(',', StringSplitOptions.TrimEntries).Select(i => int.Parse(i, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            state.LinkStyles.Add((indexes, MermaidStyle.Parse(link.Groups["style"].Value), line.Number));
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Gives every node and link its merged style: <c>default</c> first, then the classes, then <c>style</c>.</summary>
+    private static void ApplyStyles(State state)
+    {
+        var chart = state.Chart;
+        foreach (var (id, name, number) in state.ClassAssignments)
+            if (chart.Find(id) is { } node)
+            {
+                if (!node.Classes.Contains(name))
+                    node.Classes.Add(name);
+            }
+            else if (state.AllSubgraphs.FirstOrDefault(s => s.Id == id) is { } subgraph)
+            {
+                if (chart.ClassDefinitions.TryGetValue(name, out var def))
+                    subgraph.Style = subgraph.Style?.Merge(def) ?? def;
+            }
+            else
+                state.Diagnostics.Add(new MermaidDiagnostic(number, $"'class' names an unknown node: {id}"));
+        chart.ClassDefinitions.TryGetValue("default", out var nodeDefault);
+        foreach (var node in chart.Nodes)
+        {
+            var style = nodeDefault;
+            foreach (var name in node.Classes)
+                if (chart.ClassDefinitions.TryGetValue(name, out var def))
+                    style = style?.Merge(def) ?? def;
+            if (state.NodeStyles.TryGetValue(node.Id, out var own))
+                style = style?.Merge(own) ?? own;
+            node.Style = style;
+        }
+        foreach (var subgraph in state.AllSubgraphs)
+            if (state.NodeStyles.TryGetValue(subgraph.Id, out var own))
+                subgraph.Style = subgraph.Style?.Merge(own) ?? own;
+        foreach (var (links, style, number) in state.LinkStyles)
+        {
+            if (links is null)
+            {
+                foreach (var edge in chart.Edges)
+                    edge.Style = edge.Style is { } old ? style.Merge(old) : style;
+                continue;
+            }
+            foreach (var index in links)
+                if (index < chart.Edges.Count)
+                    chart.Edges[index].Style = chart.Edges[index].Style?.Merge(style) ?? style;
+                else
+                    state.Diagnostics.Add(new MermaidDiagnostic(number, $"linkStyle {index}: there are only {chart.Edges.Count} links."));
+        }
     }
 
     private static void ParseStatement(State state, MermaidLine line)
@@ -208,11 +308,15 @@ internal static partial class FlowchartParser
             break;
         }
         // Style class: A:::warning
+        string? className = null;
         if (string.CompareOrdinal(text, pos, ":::", 0, 3) == 0)
         {
             pos += 3;
+            var start = pos;
             while (pos < text.Length && (char.IsLetterOrDigit(text[pos]) || text[pos] is '_' or '-'))
                 pos++;
+            if (pos > start)
+                className = text[start..pos];
         }
 
         if (!state.Nodes.TryGetValue(id, out var node))
@@ -226,6 +330,8 @@ internal static partial class FlowchartParser
             node.Shape = s;
             node.Text = label ?? id;
         }
+        if (className is not null && !node.Classes.Contains(className))
+            node.Classes.Add(className);
         if (state.Scopes.TryPeek(out var scope))
             state.Membership[id] = scope;
         else

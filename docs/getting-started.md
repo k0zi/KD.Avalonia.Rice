@@ -61,12 +61,14 @@
 | `FontFamily` | Avalonia's default | Font of the whole UI: a system font name (`"Cantarell"`) or a font the app ships (`"avares://MyApp/Assets/Fonts#Nunito"`). Falls back to Avalonia's default when it is not available. See [Font](theme-selector.md#font). |
 | `AllowFontChoice` | `true` | Lets the user replace the font with any installed font (`FontSelector`, `ThemeDialog`). `false` always uses `FontFamily`. |
 | `FollowSystemHighContrast` | `true` | Shows the High Contrast theme while the operating system asks for high contrast, whatever theme is chosen; the chosen theme comes back when it stops. |
+| `StorageFolder` | `<ApplicationData>/<AppId>` | Folder Rice saves to: the theme and font (`rice.json`) and the dock layouts (`layouts/`). A portable app sets a folder beside itself, so nothing is written to the user's profile. |
+| `ThemeStore` | `null` | An `IThemeStore` (`Load`, `Save`) that keeps the chosen theme and font somewhere else than in `rice.json`, e.g. in the browser's storage or with the user on a server. See [Where the choice is saved](theme-selector.md#where-the-choice-is-saved). |
 
 `RiceAppInfo`:
 
 | Property | Description |
 |----------|-------------|
-| `AppId` (required) | Settings folder name: the theme and font are saved to `<ApplicationData>/<AppId>/rice.json` (`~/.config/…` on Linux, `%APPDATA%\…` on Windows). |
+| `AppId` (required) | Settings folder name: the theme and font are saved to `<ApplicationData>/<AppId>/rice.json` (`~/.config/…` on Linux, `%APPDATA%\…` on Windows), unless `RiceOptions.StorageFolder` names another folder. |
 | `Name` (required) | Window title and about dialog title. |
 | `Author`, `Description` | Shown in the about dialog when set. |
 | `Version` | Defaults to the entry assembly's informational version (without the `+commit` part). |
@@ -123,6 +125,7 @@ The current theme is exposed as resources; use them with `DynamicResource` so th
 | `RiceDangerBrush`, `RiceDangerForegroundBrush` | Destructive actions, errors, and the text on them |
 | `RiceSuccessBrush`, `RiceSuccessForegroundBrush` | Success states and the text on them |
 | `RiceWarningBrush`, `RiceWarningForegroundBrush` | Warnings and the text on them |
+| `RiceSuccessTextBrush`, `RiceWarningTextBrush`, `RiceDangerTextBrush` | The same states as **text** on the window background or a surface: shifted until the contrast is at least 4.5 (WCAG AA) in every theme |
 | `RiceOverlayBrush` | Translucent background color for layers over content (loading overlay) |
 | `RiceWindowTranslucentBackgroundBrush` | Translucent window background for blurred windows (acrylic, mica) |
 | `RiceBackdropBrush` | Dark translucent layer that dims the window behind a popup (command palette) |
@@ -135,7 +138,9 @@ The current theme is exposed as resources; use them with `DynamicResource` so th
 | `RiceSkeletonBrush`, `RiceSkeletonHighlightBrush` | Loading placeholders and the band sweeping over them |
 | `RiceDiffAddedBrush`, `RiceDiffRemovedBrush`, `RiceDiffAddedWordBrush`, `RiceDiffRemovedWordBrush`, `RiceDiffAddedMarkBrush`, `RiceDiffRemovedMarkBrush`, `RiceDiffEmptyBrush` | Added / removed lines and words of the [diff view](rice-diff.md) |
 | `RiceCodeKeywordBrush`, `RiceCodeTypeBrush`, `RiceCodeStringBrush`, … (`RiceCode{Classification}Brush`), `RiceCodeErrorBrush`, `RiceCodeWarningBrush`, `RiceCodeInfoBrush`, `RiceCodeMatchBrush` | Syntax colors and decorations of the [code controls](rice-code-view.md) |
-| `RiceSchedulerGridBrush`, `RiceSchedulerOffHoursBrush`, `RiceSchedulerTodayBrush`, `RiceSchedulerNowBrush` | Half hour lines, hours outside the working day, today, the current time of the [scheduler](rice-scheduler.md) |
+| `RiceSchedulerGridBrush`, `RiceSchedulerOffHoursBrush`, `RiceSchedulerTodayBrush`, `RiceSchedulerNowBrush`, `RiceSchedulerSelectionBrush`, `RiceSchedulerHolidayBrush` | Half hour lines, hours outside the working day, today, the current time, selected days and holidays of the [scheduler](rice-scheduler.md) and the [resource timeline](rice-resource-timeline.md) |
+| `RiceTimelineHeaderBrush`, `RiceTimelineRowAltBrush`, `RiceTimelineOverlapBrush` | Header, every second row and crowded days of the [resource timeline](rice-resource-timeline.md) |
+| `RiceOrgChartNodeBrush`, `RiceOrgChartNodeBorderBrush`, `RiceOrgChartLineBrush`, `RiceOrgChartDropBrush` | Cards, lines and the card under a dragged one of the [organization chart](rice-org-chart.md) |
 
 ```xml
 <Border Background="{DynamicResource RiceSurfaceBrush}" BorderBrush="{DynamicResource RiceBorderBrush}" BorderThickness="1">

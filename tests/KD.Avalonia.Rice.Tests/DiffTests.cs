@@ -176,4 +176,55 @@ public class DiffTests
 
         Assert.Equal(side is null ? null : (side.Value, number), hit);
     }
+
+    [Theory]
+    [InlineData("a\nb\nc\n", 1, 1, "x|y", "a\nx\ny\nc\n")]
+    [InlineData("a\r\nb\r\nc", 2, 1, "z", "a\r\nb\r\nz")]
+    [InlineData("a\nb", 2, 0, "c", "a\nb\nc")]
+    [InlineData("a\nb\n", 0, 2, "", "\n")]
+    [InlineData("", 0, 0, "first", "first")]
+    public void Lines_are_replaced_keeping_the_line_breaks(string text, int start, int count, string replacement, string expected)
+    {
+        Assert.Equal(expected, DiffDocument.ReplaceLines(text, start, count, replacement.Split('|')));
+    }
+
+    [Theory]
+    [InlineData("var name = Read();", 12, 11, 4)]
+    [InlineData("var name = Read();", 11, 11, 4)]
+    [InlineData("var name = Read();", 15, 15, 0)]
+    [InlineData("var name = Read();", 3, 3, 0)]
+    [InlineData("x_1 = 2", 1, 0, 3)]
+    [InlineData("abc", 3, 3, 0)]
+    public void The_word_at_a_column_is_its_identifier(string line, int column, int start, int length)
+    {
+        Assert.Equal(new TextRange(start, length), DiffDocument.WordAt(line, column));
+    }
+
+    [Fact]
+    public void Reverting_a_change_puts_its_old_lines_into_the_new_text()
+    {
+        var view = new RiceDiffView { OldText = "a\nb\nc\nd\n", NewText = "a\nB\nB2\nc\nd\ne\n" };
+        var edits = new List<DiffTextEditedEventArgs>();
+        view.NewTextEdited += (_, e) => edits.Add(e);
+
+        Assert.True(view.RevertChange(1));
+        Assert.Equal("a\nB\nB2\nc\nd\n", view.NewText);
+        Assert.True(view.RevertChange(0));
+        Assert.Equal("a\nb\nc\nd\n", view.NewText);
+        Assert.False(view.RevertChange(0));
+        Assert.False(view.RevertChange(-1));
+        Assert.Equal([(6, 1, 0), (2, 2, 1)], edits.Select(e => (e.FirstLine, e.RemovedLines, e.AddedLines)));
+    }
+
+    [Fact]
+    public void The_split_ratio_moves_the_new_numbers_and_stays_within_its_bounds()
+    {
+        var row = new DiffRow { Kind = DiffRowKind.Changed, OldNumber = 7, NewNumber = 8 };
+
+        Assert.Equal((DiffSide.New, 8), RiceDiffRowView.HitNumber(row, true, 400, 30, 125, ratio: 0.3));
+        Assert.Null(RiceDiffRowView.HitNumber(row, true, 400, 30, 125));
+        Assert.Equal(RiceDiffView.MinSplitRatio, new RiceDiffView { SplitRatio = 0 }.SplitRatio);
+        Assert.Equal(0.5, new RiceDiffView { SplitRatio = double.NaN }.SplitRatio);
+        Assert.Equal(3, new RiceDiffView { LineSpacing = 9 }.LineSpacing);
+    }
 }

@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using KD.Avalonia.Rice.Theming;
 
 namespace KD.Avalonia.Rice.Controls.Uml;
 
@@ -33,6 +34,9 @@ public class UmlDiagramCanvas : Control
 
     public static readonly StyledProperty<bool> ShowGridProperty =
         AvaloniaProperty.Register<UmlDiagramCanvas, bool>(nameof(ShowGrid), true);
+
+    public static readonly StyledProperty<bool> ShowDiagramColorsProperty =
+        AvaloniaProperty.Register<UmlDiagramCanvas, bool>(nameof(ShowDiagramColors), true);
 
     public static readonly StyledProperty<double> FontSizeProperty = TextElement.FontSizeProperty.AddOwner<UmlDiagramCanvas>();
 
@@ -180,6 +184,16 @@ public class UmlDiagramCanvas : Control
         set => SetValue(ShowGridProperty, value);
     }
 
+    /// <summary>
+    /// Shows the colors the diagram gives itself (Mermaid <c>style</c>, <c>classDef</c>, <c>linkStyle</c>); off, the
+    /// theme colors everything. The high contrast theme always uses its own colors.
+    /// </summary>
+    public bool ShowDiagramColors
+    {
+        get => GetValue(ShowDiagramColorsProperty);
+        set => SetValue(ShowDiagramColorsProperty, value);
+    }
+
     public double FontSize
     {
         get => GetValue(FontSizeProperty);
@@ -308,6 +322,11 @@ public class UmlDiagramCanvas : Control
                 _measurer = null;
             EnsureScene();
             InvalidateMeasure();
+            InvalidateVisual();
+        }
+        else if (property == ShowDiagramColorsProperty)
+        {
+            _renderer = null;
             InvalidateVisual();
         }
         else if (property == IsInteractiveProperty)
@@ -497,7 +516,8 @@ public class UmlDiagramCanvas : Control
             DrawGrid(context, grid, bounds, zoom);
 
         _measurer ??= new AvaloniaTextMeasurer(FontFamily);
-        _renderer ??= new UmlRenderer(_scene, BrushFor, _measurer, NodeShadow);
+        _renderer ??= new UmlRenderer(_scene, BrushFor, _measurer, NodeShadow,
+            ShowDiagramColors && ThemeManager.Instance.ActiveTheme != BuiltInThemes.HighContrast);
         using (context.PushTransform(Matrix.CreateScale(zoom, zoom) * Matrix.CreateTranslation(_offset)))
         {
             _renderer.Render(context);

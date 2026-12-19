@@ -53,6 +53,8 @@ public class MermaidView : TemplatedControl
 
     public static readonly StyledProperty<bool> ShowGridProperty = UmlDiagramCanvas.ShowGridProperty.AddOwner<MermaidView>();
 
+    public static readonly StyledProperty<bool> ShowDiagramColorsProperty = UmlDiagramCanvas.ShowDiagramColorsProperty.AddOwner<MermaidView>();
+
     public static readonly StyledProperty<bool> ShowZoomControlsProperty =
         AvaloniaProperty.Register<MermaidView, bool>(nameof(ShowZoomControls), true);
 
@@ -126,6 +128,13 @@ public class MermaidView : TemplatedControl
     {
         get => GetValue(ShowGridProperty);
         set => SetValue(ShowGridProperty, value);
+    }
+
+    /// <summary>Shows the diagram's own colors (<c>style</c>, <c>classDef</c>, <c>linkStyle</c>); never in high contrast.</summary>
+    public bool ShowDiagramColors
+    {
+        get => GetValue(ShowDiagramColorsProperty);
+        set => SetValue(ShowDiagramColorsProperty, value);
     }
 
     public bool ShowZoomControls

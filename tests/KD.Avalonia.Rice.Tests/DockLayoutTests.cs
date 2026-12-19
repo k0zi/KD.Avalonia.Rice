@@ -32,6 +32,30 @@ public class DockLayoutTests
     }
 
     [Fact]
+    public void The_corners_go_to_the_sides_or_to_the_bottom_as_asked_and_each_keeps_its_edge_and_size()
+    {
+        var model = DockModel.Build([
+            Pane("output", DockSide.Bottom, 160), Pane("explorer", DockSide.Left), Pane("tools", DockSide.Top, 80),
+            Pane("props", DockSide.Right, 240), Pane("structure", DockSide.Left, 180), Pane("doc", DockSide.Document)]);
+        var before = Shape(model.Root);
+        Assert.False(model.Arrange(DockEdgeArrangement.Free));
+        Assert.Equal(before, Shape(model.Root));
+
+        // ultrawide: the side tool windows down the whole height, top and bottom between them
+        Assert.True(model.Arrange(DockEdgeArrangement.SidesFullHeight));
+        Assert.Equal("H[(explorer) (structure) V[(tools) {doc} (output)] (props)]", Shape(model.Root));
+        Assert.Equal(DockLength.Pixel(160), model.Groups.Single(g => g.Panes[0].Name == "output").Size);
+        Assert.Equal(DockLength.Pixel(240), model.Groups.Single(g => g.Panes[0].Name == "props").Size);
+        Assert.False(model.Arrange(DockEdgeArrangement.SidesFullHeight)); // so already: nothing changes
+
+        // the bottom across the whole width again
+        Assert.True(model.Arrange(DockEdgeArrangement.BottomFullWidth));
+        Assert.Equal("V[(tools) H[(explorer) (structure) {doc} (props)] (output)]", Shape(model.Root));
+        Assert.Null(model.Root.Parent);
+        Assert.All(model.Nodes.Skip(1), n => Assert.Contains(n, n.Parent!.Children));
+    }
+
+    [Fact]
     public void Panes_of_a_group_share_tabs_and_an_empty_document_area_is_kept()
     {
         var model = DockModel.Build([

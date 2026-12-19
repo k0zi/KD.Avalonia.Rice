@@ -95,6 +95,20 @@ if (choice.IsAllow)
 `choice.Kind` is `AllowOnce`, `AllowAlways` (remember it) or `Deny`; own buttons can be passed as `options`
 (`RiceAiPermissionOption`). Stopping the answer (`Cancel()` or the token) drops open questions.
 
+### Folding the work of an answer
+
+When an answer has ended, `CollapseSteps(duration)` folds everything before its final text (tool calls, thinking, the
+text between them) into one line, like the desktop AI apps: "✓ Worked for 12 s · 3 tools", a click opens the steps
+with their own cards. It returns the `RiceAiStepsPart` (null when there was no work to fold); its `Title` replaces the
+made header, `IsExpanded` opens it, `HasProblem` (a failed or denied tool call) shows a red mark. A
+`RiceAiStepsPart` can also be filled by the application. `RiceAiMessage.AllParts()` lists the parts with the folded ones
+in their place; copy, find (`Highlight` opens the steps of the current place) and ending the answer reach them too.
+
+```csharp
+answer.Complete(usage);
+answer.CollapseSteps(stopwatch.Elapsed);
+```
+
 ## The prompt (`RiceAiPrompt`)
 
 | Property | Description |
@@ -104,8 +118,53 @@ if (choice.IsAllow)
 | `Model`, `Effort`, `PermissionMode` | The `RiceAiChoice`s selected at that moment (`Id`, `Name`, `Description`, `Icon`). |
 | `SlashCommand` | The `RiceAiSlashCommand` when the prompt started with one of `SlashCommands`. |
 | `Mentions` | The `RiceAiMention`s picked after "@" that are still in the text (with their `Tag`). |
+| `WhileBusy` | Sent while an answer was being written (`AllowSubmitWhileBusy`). |
+| `Queue` | Sent with Ctrl+Enter (`SubmitQueued()`): to wait for the running answer, while Enter may steer it. |
 
-The control clears the prompt and the attachments after submit. While `IsBusy` nothing is sent.
+The control clears the prompt and the attachments after submit. While `IsBusy` nothing is sent, unless
+`AllowSubmitWhileBusy` is set.
+
+### Sending while an answer is written
+
+With `AllowSubmitWhileBusy="True"` Enter and the send button send while `IsBusy` too, with `Prompt.WhileBusy`: queue the
+prompt for after the answer, or steer the answer with it. The send button stops the answer only while the prompt box is
+empty (its tooltip says which); Esc always stops. A queued user message shows dimmed with "Queued" over it
+(`RiceAiMessage.IsQueued`, `RiceStrings.AiChatQueued`); clear it when its turn comes.
+
+Ctrl+Enter sends with `Prompt.Queue` too, so the two can mean two things, as in coding agents: Enter steers the running
+answer with the prompt, Ctrl+Enter waits for its end. Without a running answer both just send.
+
+```csharp
+chat.PromptSubmitted += (_, e) =>
+{
+    var message = RiceAiMessage.FromPrompt(e.Prompt);
+    message.IsQueued = e.Prompt.WhileBusy;
+    Messages.Add(message);
+    if (!e.Prompt.WhileBusy)
+        _ = AnswerAsync(e.Prompt);
+    else
+        _queue.Enqueue((message, e.Prompt));   // AnswerAsync takes the next one at its end: message.IsQueued = false
+};
+```
+
+### Keys of the prompt box
+
+| Key | Effect |
+|-----|--------|
+| Enter / Ctrl+Enter | Send / send to wait for the running answer (`Prompt.Queue`). |
+| Shift+Enter | A new line; on a list item ("- ", "* ", "1. ", "2) ") the next item's marker, on an empty item the list ends (`ContinueLists`). |
+| ↑ / ↓ | Through what was sent, the newest first, then back to the draft, as in a terminal (`AllowPromptHistory`). A draft is left only with the caret at its start, a recalled prompt of more lines only from its first (↑) or last (↓) line. |
+| Esc | Stops the running answer. |
+| Tab | Takes the inline suggestion. |
+
+`PromptHistory` gives what ↑ steps through, the newest first, e.g. the prompts of every conversation; null takes the user
+messages of `ItemsSource`. `InsertText(text)` puts text at the caret in place of the selection, `InsertPaths(paths)`
+puts paths there (quoted when they have spaces, spaced from the words around), `CaretIndex` is the caret.
+
+### Inline suggestion
+
+`InlineSuggestion` is a likely next prompt (e.g. a follow-up question the model offered): the empty prompt box shows it
+instead of the placeholder, and Tab takes it into the box to send or change. Null brings the placeholder back.
 
 ## Selectors
 
@@ -153,6 +212,28 @@ picture or files from the clipboard attaches them (text is pasted as usual). Pic
 `AllowAttachments="False"` turns all of it off; handle `AttachRequested` and set `e.Handled = true` to attach in an own
 way (`AddFilesAsync` or `Attachments.Add(...)`).
 
+Files dropped with Shift held are not attached: their paths go in the prompt at the caret (`InsertPaths`), also with
+`AllowAttachments="False"`. Before dropped or pasted files are taken, `FilesReceived` is raised (`e.Files`,
+`e.KeyModifiers`, `e.IsPasted`): set `e.Handled = true` to take them in an own way, e.g. a text file as an attachment
+with its content in `Tag`.
+
+The chips of the files and pictures of sent messages, and of the prompt box, raise `AttachmentClicked` (`e.Attachment`,
+`e.Message`, null in the prompt box, and `e.Target`, the chip), e.g. to open a picture large; a right click raises
+`AttachmentContextRequested`: open an own menu at `e.Target` and set `e.Handled`. The remove button of a chip is not a
+click on it. A hand cursor on them is a style: `RiceAiChat Border.ai-chip { Cursor: Hand }`.
+
+```csharp
+chat.FilesReceived += (_, e) =>
+{
+    if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        return;                                   // paths, as the control does
+    e.Handled = true;
+    foreach (var file in e.Files.OfType<IStorageFile>())
+        chat.Attachments.Add(MakeCard(file));    // the application's own attachment
+};
+chat.AttachmentClicked += (_, e) => OpenPicture(e.Attachment);
+```
+
 ## Message actions
 
 Under finished answers: copy, regenerate, 👍 / 👎 (`RiceAiMessage.Feedback`) and an info icon with the model, tokens
@@ -165,6 +246,41 @@ and cost (`Model`, `Usage`). Under the user's messages: copy and edit. The appli
 | `FeedbackChanged` (`e.Message`) | 👍 / 👎 clicked (clicking it again clears it). |
 
 `ShowMessageActions="False"` hides the buttons.
+
+`MessageActions` adds buttons of the application after these, e.g. "Back to here" (rewind the conversation to a
+message) or "Branch" (a new conversation from it). A `RiceAiMessageAction` has a `Title` (the tooltip), an `Icon`, a
+`Command` (executed with the message; a false `CanExecute` ignores the click), the `Role` of the messages that get it
+(null: both) and `AppliesTo`, a test per message asked when the message is shown. `MessageActionInvoked` (`e.Message`,
+`e.Action`) is raised after the command.
+
+```csharp
+chat.MessageActions =
+[
+    new RiceAiMessageAction("Back to here", MaterialIconKind.Undo, RewindCommand) { Role = RiceAiRole.User },
+    new RiceAiMessageAction("Branch from here", MaterialIconKind.SourceBranch, BranchCommand) { AppliesTo = m => m.IsFinished },
+];
+```
+
+## Following the answer, back to latest and find
+
+The view follows the growing answer while it is at the bottom (`AutoScroll`). Scrolled up, a "Back to latest" button
+floats over the bottom of the conversation (`ShowLatestButton`, default true); when more comes meanwhile it says "New
+content" in the accent color and the place being read stays. A click scrolls to the end and follows again.
+
+When the conversation is laid out again, e.g. the window gets narrower and the answers wrap to more lines, or steps open
+above, the message read at the top of the view stays at the top, and in a message that wraps anew the same part of it
+(`KeepReadingPosition`, default true). At the bottom the view stays at the bottom.
+
+For a find bar: `RiceAiMessage.Highlight(text, current)` marks every place of the text (case ignored) in the Markdown of
+an answer, the `current` one (0 based, over its text parts in order) stronger, like `MarkdownView.HighlightText`;
+`Highlight(null)` clears it. `ScrollIntoView(message)` brings the message into view (and stops following the answer).
+Each `RiceAiTextPart` has `HighlightText`, `CurrentHighlight` and `HighlightCount` of its own.
+
+```csharp
+foreach (var message in Messages)
+    message.Highlight(query, message == match.Message ? match.Index : -1);
+chat.ScrollIntoView(match.Message);
+```
 
 ## Empty conversation
 
@@ -199,17 +315,33 @@ empty, with the `Suggestions` as buttons; a click sends the suggestion.
 | `ContentMaxWidth` | `800` | Width of the centered column. |
 | `SubmitCommand`, `StopCommand` | `null` | Executed with the `RiceAiPrompt` / on stop; `CanExecute` false keeps the prompt. |
 | `AutoScroll` | `true` | Follows the growing answer while the view is at the bottom. |
+| `AllowSubmitWhileBusy` | `false` | Prompts are sent while an answer runs too (`RiceAiPrompt.WhileBusy`). |
+| `MessageActions` | `null` | Buttons of the application under the messages (`RiceAiMessageAction`). |
+| `InlineSuggestion` | `null` | A next prompt shown in the empty box; Tab takes it. |
+| `ShowLatestButton` | `true` | "Back to latest" / "New content" while the conversation is scrolled up. |
+| `PromptHistory` | `null` | What ↑ / ↓ step through, the newest first; null: the user messages. |
+| `AllowPromptHistory` | `true` | ↑ / ↓ in the prompt box recall what was sent. |
+| `ContinueLists` | `true` | Shift+Enter on a list item starts the next item. |
+| `KeepReadingPosition` | `true` | The message read at the top stays there when the conversation is laid out again. |
 
-Methods: `Submit()`, `Stop()`, `FocusInput()`, `ScrollToEnd()`, `AddFilesAsync(files)`.
+Methods: `Submit()`, `SubmitQueued()`, `Stop()`, `FocusInput()`, `ScrollToEnd()`, `ScrollIntoView(message)`,
+`AddFilesAsync(files)`, `InsertText(text)`, `InsertPaths(paths)`.
+
+Events besides the ones above: `PromptSubmitted`, `StopRequested`, `AttachRequested`, `FilesReceived`,
+`AttachmentClicked`, `AttachmentContextRequested`.
 
 ## Message model
 
 | `RiceAiMessage` | Description |
 |-----------------|-------------|
 | `Role` | `User` (right, in a bubble), `Assistant` (full width, Markdown), `System` (a centered note, e.g. "Model changed"). |
-| `Parts` | `RiceAiTextPart`, `RiceAiThinkingPart`, `RiceAiToolCallPart`, `RiceAiPermissionPart`, or own types. |
+| `Parts` | `RiceAiTextPart`, `RiceAiThinkingPart`, `RiceAiToolCallPart`, `RiceAiPermissionPart`, `RiceAiStepsPart` (folded steps), or own types. |
 | `Status` | `Pending` ("…"), `Streaming`, `Complete`, `Cancelled`, `Error` (`ErrorText`). |
 | `Model`, `Usage`, `Feedback`, `Timestamp`, `Attachments` | Shown in the info tooltip, the rating buttons and the chips. |
+| `IsQueued` | A user message waiting for the running answer: dimmed, "Queued" over it. |
+| `Highlight(text, current)` | Marks the places of a find in the Markdown of the answer. |
+| `CollapseSteps(duration, title)` | Folds the work before the final text into a `RiceAiStepsPart`. |
+| `AllParts()` | The parts, with the parts of folded steps in their place. |
 
 Own part types are shown with a data template in the control's `DataTemplates`:
 

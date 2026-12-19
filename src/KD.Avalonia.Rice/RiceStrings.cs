@@ -132,9 +132,25 @@ public static class RiceStrings
     public static string DiffIdentical { get; set; } = "The texts are identical";
     /// <summary>A folded run of unchanged lines in a diff; {0} is their number.</summary>
     public static string DiffHiddenLines { get; set; } = "{0} unchanged lines";
+
+    public static string DiffRevertChange { get; set; } = "Revert this change";
     public static string SchedulerToday { get; set; } = "Today";
     public static string SchedulerPrevious { get; set; } = "Previous";
     public static string SchedulerNext { get; set; } = "Next";
+    /// <summary>Pivot grid: the totals, and the group of the items without a value.</summary>
+    public static string PivotTotal { get; set; } = "Total";
+    public static string PivotEmpty { get; set; } = "(blank)";
+    public static string PivotNoData { get; set; } = "No data";
+
+    /// <summary>The button of an organization chart's card that shows or hides the cards below it.</summary>
+    public static string OrgChartExpand { get; set; } = "Show {0} below";
+    public static string OrgChartCollapse { get; set; } = "Hide the cards below";
+
+    public static string TimelineQuarter { get; set; } = "Quarter";
+
+    /// <summary>Name of a quarter: its number and the year.</summary>
+    public static string TimelineQuarterName { get; set; } = "Q{0} {1}";
+    public static string SchedulerYear { get; set; } = "Year";
     public static string SchedulerMonth { get; set; } = "Month";
     public static string SchedulerWeek { get; set; } = "Week";
     public static string SchedulerDay { get; set; } = "Day";
@@ -168,6 +184,22 @@ public static class RiceStrings
     public static string AiChatBadResponse { get; set; } = "Bad response";
     /// <summary>Shown under an answer stopped by the user.</summary>
     public static string AiChatStopped { get; set; } = "Stopped";
+    /// <summary>On a user message sent while an answer was being written (<c>RiceAiMessage.IsQueued</c>).</summary>
+    public static string AiChatQueued { get; set; } = "Queued";
+    /// <summary>Tooltip of the send button while an answer is being written (<c>RiceAiChat.AllowSubmitWhileBusy</c>).</summary>
+    public static string AiChatSendWhileBusy { get; set; } = "Send after this answer (Enter)";
+    /// <summary>The button over the bottom of a conversation scrolled up.</summary>
+    public static string AiChatBackToLatest { get; set; } = "Back to latest";
+    /// <summary>The same button when more came while the conversation was scrolled up.</summary>
+    public static string AiChatNewContent { get; set; } = "New content";
+    /// <summary>Tooltip of the prompt box with an inline suggestion (<c>RiceAiChat.InlineSuggestion</c>).</summary>
+    public static string AiChatAcceptSuggestion { get; set; } = "Tab takes the suggestion";
+    /// <summary>Header of folded steps without a duration or tool calls (<c>RiceAiStepsPart</c>).</summary>
+    public static string AiChatSteps { get; set; } = "Steps";
+    /// <summary>"Worked for 12 s" in the header of folded steps.</summary>
+    public static string AiChatWorkedFor { get; set; } = "Worked for {0}";
+    public static string AiChatToolCount { get; set; } = "{0} tools";
+    public static string AiChatToolCountOne { get; set; } = "1 tool";
     public static string AiChatAllowOnce { get; set; } = "Allow once";
     public static string AiChatAllowAlways { get; set; } = "Always allow";
     public static string AiChatDeny { get; set; } = "Deny";

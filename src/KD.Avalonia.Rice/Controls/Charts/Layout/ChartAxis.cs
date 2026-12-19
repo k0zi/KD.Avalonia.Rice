@@ -65,6 +65,28 @@ internal static class ChartAxis
         return new ChartScale(niceMin, niceMax, step);
     }
 
+    /// <summary>
+    /// A scale that starts at <paramref name="minimum"/> and ends at <paramref name="maximum"/> whatever the data; where one
+    /// is NaN, like <see cref="Nice"/>. The steps are round and reach both ends: 1 to 5 gives 1, 2, 3, 4, 5.
+    /// </summary>
+    public static ChartScale Fixed(double min, double max, double minimum, double maximum, int maxTicks)
+    {
+        if (!double.IsFinite(minimum) && !double.IsFinite(maximum))
+            return Nice(min, max, maxTicks);
+        var low = double.IsFinite(minimum) ? minimum : Math.Min(min, maximum);
+        var high = double.IsFinite(maximum) ? maximum : Math.Max(max, minimum);
+        if (high <= low)
+            return Nice(low, high, maxTicks);
+        var step = NiceStep((high - low) / (Math.Max(2, maxTicks) - 1));
+        if (!double.IsFinite(maximum))
+            high = low + Math.Ceiling((high - low) / step - 1e-9) * step;
+        else if (!double.IsFinite(minimum))
+            low = high - Math.Ceiling((high - low) / step - 1e-9) * step;
+        else if (Math.Abs(Math.Round((high - low) / step) * step - (high - low)) > step * 1e-6)
+            step = (high - low) / Math.Max(1, Math.Round((high - low) / step));
+        return new ChartScale(low, high, step);
+    }
+
     /// <summary>The smallest round step (1, 2, 2.5, 5 × 10ⁿ) not below <paramref name="rough"/>.</summary>
     public static double NiceStep(double rough)
     {

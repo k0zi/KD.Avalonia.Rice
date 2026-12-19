@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using KD.Avalonia.Rice.Dialogs;
 
@@ -39,20 +37,13 @@ public static class RiceToast
     /// <summary>Closes every toast of the window (default: the active one).</summary>
     public static void CloseAll(TopLevel? owner = null) => Dispatcher.UIThread.Post(() =>
     {
-        if ((owner ?? ActiveTopLevel()) is { } topLevel)
+        if ((owner ?? RiceDialog.ActiveTopLevel()) is { } topLevel)
             RiceToastHost.For(topLevel)?.CloseAll();
     });
 
-    // A single view application has no window, only the top level its main view is in.
-    private static TopLevel? ActiveTopLevel() =>
-        RiceDialog.ActiveWindow()
-        ?? (Application.Current?.ApplicationLifetime is ISingleViewApplicationLifetime { MainView: { } view }
-            ? TopLevel.GetTopLevel(view)
-            : null);
-
     private static void ShowCore(ToastOptions options, TopLevel? owner, RiceToastHandle handle)
     {
-        if ((owner ?? ActiveTopLevel()) is not { } topLevel || RiceToastHost.For(topLevel) is not { } host)
+        if ((owner ?? RiceDialog.ActiveTopLevel()) is not { } topLevel || RiceToastHost.For(topLevel) is not { } host)
         {
             handle.SetClosed();
             return;

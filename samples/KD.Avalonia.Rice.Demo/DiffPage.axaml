@@ -8,7 +8,7 @@
       <TextBlock FontSize="24" FontWeight="SemiBold" Text="Diff" />
       <TextBlock TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
                  Foreground="{DynamicResource RiceForegroundMutedBrush}"
-                 Text="RiceDiffView compares two texts line by line and marks the changed words. Unchanged runs are folded (click to unfold); F7 / Shift+F7 or the arrows jump between the changes, the strip on the right shows them all. Click a line number (Shift+click: a range) to comment on the lines. Edit the texts below to see the diff follow." />
+                 Text="RiceDiffView compares two texts line by line and marks the changed words. Unchanged runs are folded (click to unfold); F7 / Shift+F7 or the arrows jump between the changes, the strip on the right shows them all. Click a line number (Shift+click: a range) to comment on the lines. Drag the line between the halves, rest the pointer on a word for its tool tip, Ctrl+click it to follow it, Ctrl+wheel to zoom. With Edit in the diff, double click a line of the working copy, or press » to revert a change." />
       <WrapPanel ItemSpacing="16" LineSpacing="8">
         <rice:RiceSegmentedControl Name="ModeSwitch" SelectedIndex="0">
           <rice:RiceSegmentedItem Content="Side by side" />
@@ -18,6 +18,7 @@
         <CheckBox Name="FoldCheck" Content="Fold unchanged lines" IsChecked="True" />
         <CheckBox Name="WrapCheck" Content="Wrap lines" IsChecked="True" />
         <CheckBox Name="EditCheck" Content="Edit the texts" />
+        <CheckBox Name="EditInDiffCheck" Content="Edit in the diff" />
         <Button Name="CopyButton" Content="Copy as unified diff" />
       </WrapPanel>
     </StackPanel>
@@ -31,6 +32,8 @@
     <diff:RiceDiffView Name="Diff" Language="cs" OldHeader="RiceTabView.cs (main)" NewHeader="RiceTabView.cs (working copy)"
                        OldText="{Binding #OldEditor.Text}" NewText="{Binding #NewEditor.Text}"
                        IgnoreWhitespace="{Binding #WhitespaceCheck.IsChecked}"
-                       WrapLines="{Binding #WrapCheck.IsChecked}" AllowLineClick="True" />
+                       WrapLines="{Binding #WrapCheck.IsChecked}" AllowLineClick="True"
+                       IsNewTextEditable="{Binding #EditInDiffCheck.IsChecked}"
+                       AllowNavigation="True" AllowZoom="True" />
   </DockPanel>
 </UserControl>

@@ -23,6 +23,25 @@ var result = await RiceDialog.ShowAsync("Save the changes?", DialogIcon.Warning,
 
 Without an `owner` argument the active window of the application owns the dialog (else its main window).
 
+## Without a window
+
+In a browser or on a phone there is no second window. There the dialog is shown inside the owner, over a dimmed content
+that cannot be used meanwhile. Nothing changes in the calls; only pass the top level instead of a window:
+
+```csharp
+await RiceDialog.AskAsync("Delete the selected files?", title: null, TopLevel.GetTopLevel(this));
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/dialog-overlay-dark.png" />
+  <img src="images/dialog-overlay.png" alt="A dialog inside the window" width="800" />
+</picture>
+
+`DialogOptions.Presentation` decides: `Auto` (the default: a window where there are windows), `Window`, or `Overlay` to have
+it inside on a desktop too. The keys, buttons, results and views are the same. Dialogs can open further ones on top of each
+other; Tab stays inside the top one, and the focus goes back to where it was. `CloseOnOverlayClick` (`false`) lets a click
+beside the dialog cancel it.
+
 ## Icons
 
 `DialogIcon`: `None`, `Question`, `Information`, `Warning`, `Error`. The operating system's own icons are shown:
@@ -71,8 +90,8 @@ var result = await RiceDialog.ShowAsync(new DialogOptions
 });
 ```
 
-`DialogOptions` also has `Title` (not displayed, used by the task switcher and screen readers), `Width` (420) and
-`MaxWidth`.
+`DialogOptions` also has `Title` (not displayed, used by the task switcher and screen readers), `Width` (420),
+`MaxWidth`, `Presentation` and `CloseOnOverlayClick` (see [Without a window](#without-a-window)).
 
 ## Custom content: view and view model
 

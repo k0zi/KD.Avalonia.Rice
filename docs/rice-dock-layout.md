@@ -71,6 +71,9 @@ and the tool windows' alike): it lists those tabs in their order, with their ico
 `ToolTip.Tip` of the pane, e.g. the file's folder, as a second line). Typing filters them by their header, Up and Down
 move, Enter or a click shows the chosen one, Escape closes the list.
 
+A pane's `ToolTip.Tip` is also the tooltip of its tab and of its button on the strip at the edge (its header when it
+has none), and a new tip shows on them at once: an app can name the keys that show the pane there.
+
 ## Keyboard and screen readers
 
 A tab is a Tab stop while it is selected (one per row). On it Left / Right (and Up / Down) choose the previous / next
@@ -92,6 +95,14 @@ pane, and the strips at the edges are named regions ("Hidden tool windows, left"
   strip button, so the work is seen while the pane is behind another tab or auto hidden.
 - **`AlwaysShowToolTabs`** gives a tool window group its row of tabs at its foot even with one pane ("titled tabs"), so
   every place names the windows it holds.
+- **`EdgeArrangement`** decides who owns the corners: `Free` (the default) keeps the tree as declared and docked,
+  `BottomFullWidth` stretches the top and bottom tool windows across the whole width, `SidesFullHeight` (for an
+  ultrawide screen) runs the side tool windows down the whole height with the top and bottom ones between them. Every
+  tool window keeps its edge, its size and its order there; the arrangement holds after docking and restoring.
+- **`DocumentTabPlacement`** puts the document tabs in a column on the `Left` or the `Right` of the documents instead of
+  a row on `Top`: one tab under the other with its whole name, `DocumentTabColumnWidth` wide (200 by default). The column
+  scrolls up and down (the wheel too), so it needs no hidden tabs button; tabs are dragged up and down to reorder them.
+  Tool window groups keep their tabs at their foot.
 
 ## Auto hidden and closed panes
 
@@ -129,7 +140,7 @@ or removed from `Children` at run time are added and removed the same way.
 ## Saving the layout
 
 With `LayoutKey` the layout saves itself a moment after every change, to `~/.config/<AppId>/layouts/<key>.json` (the
-`AppId` of `RiceOptions.AppInfo`), and restores it when it is loaded: the splits and their sizes, the groups, their
+`AppId` of `RiceOptions.AppInfo`; `<RiceOptions.StorageFolder>/layouts/<key>.json` when that is set), and restores it when it is loaded: the splits and their sizes, the groups, their
 tabs and selected tab, the auto hidden panes, the floating windows with their places and sizes, and the closed panes.
 
 Panes are saved by their `Id`, or their `Name` when there is no `Id`; panes without either are not saved. Panes the saved
@@ -161,6 +172,9 @@ Layout.ResetLayout();             // every pane open at its declared place and s
 | `ClosePane(pane)`, `ShowPane(pane)`, `ActivatePane(pane)`, `FloatPane(pane)`, `RemovePane(pane)` | | See above. |
 | `SaveLayout()`, `RestoreLayout(json)`, `ResetLayout()` | | See above. |
 | `AlwaysShowToolTabs` | `false` | A tool window group shows its tab even alone (titled tabs). |
+| `EdgeArrangement` | `Free` | The corners to the top and bottom (`BottomFullWidth`) or to the sides (`SidesFullHeight`). |
+| `DocumentTabPlacement` | `Top` | The document tabs in a row on top, or in a column on the `Left` or the `Right`. |
+| `DocumentTabColumnWidth` | `200` | The width of a column of document tabs. |
 | `OpenAutoHiddenOnHover` | `false` | An auto hidden pane slides out when the pointer rests on its strip button. |
 | `KeepClosedPanesOnStrip` | `false` | A closed tool window keeps a button on its strip. |
 | `MaximizeOnTitleDoubleClick` | `false` | A double click on a title maximizes the group instead of floating it. |

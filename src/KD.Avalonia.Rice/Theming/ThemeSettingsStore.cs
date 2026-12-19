@@ -3,11 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace KD.Avalonia.Rice.Theming;
 
-/// <summary>Persists the selected theme id and font to <c>$XDG_CONFIG_HOME/&lt;appId&gt;/rice.json</c>.</summary>
-internal sealed class ThemeSettingsStore(string path)
+/// <summary>Persists the selected theme id and font to <c>rice.json</c> in the options' storage folder.</summary>
+internal sealed class ThemeSettingsStore(string path) : IThemeStore
 {
-    public static ThemeSettingsStore ForApp(string appId) => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), appId, "rice.json"));
+    public static ThemeSettingsStore For(Options.RiceOptions options) => new(Path.Combine(options.ConfigFolder, "rice.json"));
+
+    internal string FilePath => path;
 
     public ThemeSettings Load()
     {
@@ -38,9 +39,6 @@ internal sealed class ThemeSettingsStore(string path)
         }
     }
 }
-
-/// <summary>The saved choices; null means "not chosen" (the app's default).</summary>
-internal sealed record ThemeSettings(string? ThemeId = null, string? FontFamily = null);
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

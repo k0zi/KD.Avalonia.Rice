@@ -105,6 +105,42 @@ public class RiceAiChat : TemplatedControl
     public static readonly StyledProperty<bool> AutoScrollProperty =
         AvaloniaProperty.Register<RiceAiChat, bool>(nameof(AutoScroll), true);
 
+    public static readonly StyledProperty<bool> AllowSubmitWhileBusyProperty =
+        AvaloniaProperty.Register<RiceAiChat, bool>(nameof(AllowSubmitWhileBusy));
+
+    public static readonly StyledProperty<IEnumerable<RiceAiMessageAction>?> MessageActionsProperty =
+        AvaloniaProperty.Register<RiceAiChat, IEnumerable<RiceAiMessageAction>?>(nameof(MessageActions));
+
+    public static readonly StyledProperty<string?> InlineSuggestionProperty =
+        AvaloniaProperty.Register<RiceAiChat, string?>(nameof(InlineSuggestion));
+
+    public static readonly StyledProperty<bool> ShowLatestButtonProperty =
+        AvaloniaProperty.Register<RiceAiChat, bool>(nameof(ShowLatestButton), true);
+
+    public static readonly StyledProperty<IEnumerable<string>?> PromptHistoryProperty =
+        AvaloniaProperty.Register<RiceAiChat, IEnumerable<string>?>(nameof(PromptHistory));
+
+    public static readonly StyledProperty<bool> AllowPromptHistoryProperty =
+        AvaloniaProperty.Register<RiceAiChat, bool>(nameof(AllowPromptHistory), true);
+
+    public static readonly StyledProperty<bool> ContinueListsProperty =
+        AvaloniaProperty.Register<RiceAiChat, bool>(nameof(ContinueLists), true);
+
+    public static readonly StyledProperty<bool> KeepReadingPositionProperty =
+        AvaloniaProperty.Register<RiceAiChat, bool>(nameof(KeepReadingPosition), true);
+
+    public static readonly RoutedEvent<RiceAiFilesEventArgs> FilesReceivedEvent =
+        RoutedEvent.Register<RiceAiChat, RiceAiFilesEventArgs>(nameof(FilesReceived), RoutingStrategies.Bubble);
+
+    public static readonly RoutedEvent<RiceAiAttachmentEventArgs> AttachmentClickedEvent =
+        RoutedEvent.Register<RiceAiChat, RiceAiAttachmentEventArgs>(nameof(AttachmentClicked), RoutingStrategies.Bubble);
+
+    public static readonly RoutedEvent<RiceAiAttachmentEventArgs> AttachmentContextRequestedEvent =
+        RoutedEvent.Register<RiceAiChat, RiceAiAttachmentEventArgs>(nameof(AttachmentContextRequested), RoutingStrategies.Bubble);
+
+    public static readonly RoutedEvent<RiceAiMessageActionEventArgs> MessageActionInvokedEvent =
+        RoutedEvent.Register<RiceAiChat, RiceAiMessageActionEventArgs>(nameof(MessageActionInvoked), RoutingStrategies.Bubble);
+
     public static readonly RoutedEvent<RiceAiPromptEventArgs> PromptSubmittedEvent =
         RoutedEvent.Register<RiceAiChat, RiceAiPromptEventArgs>(nameof(PromptSubmitted), RoutingStrategies.Bubble);
 
@@ -134,10 +170,20 @@ public class RiceAiChat : TemplatedControl
     private RiceProgressRing? _contextRing;
     private Control? _suggestionPanel;
     private ListBox? _suggestionList;
+    private ItemsControl? _itemsControl;
+    private Button? _latestButton;
+    private TextBlock? _latestText;
     private INotifyCollectionChanged? _observed;
     private bool _stickToBottom = true;
+    private bool _newContent;
     private ComposerTrigger? _trigger;
     private CancellationTokenSource? _mentionSearch;
+    private readonly AiPromptHistory _history = new();
+    private bool _recalling;
+    // Where the user reads: the message at the top of the view, how far below the view's top it starts, its height.
+    private (Control Container, double Delta, double Height)? _reading;
+    private double _readingWidth = double.NaN;
+    private bool _restoring;
 
     public RiceAiChat()
     {
@@ -149,6 +195,8 @@ public class RiceAiChat : TemplatedControl
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        AddHandler(TappedEvent, OnTapped);
+        AddHandler(ContextRequestedEvent, OnContextRequested);
         UpdatePseudoClasses();
     }
 
@@ -328,6 +376,51 @@ public class RiceAiChat : TemplatedControl
         set => SetValue(AutoScrollProperty, value);
     }
 
+    /// <summary>
+    /// Prompts are sent while an answer is being written too (Enter, the send button), with
+    /// <see cref="RiceAiPrompt.WhileBusy"/>: the application queues them or steers the answer. The send button stops the
+    /// answer only while the prompt box is empty; Esc always stops. Default false: nothing is sent while busy.
+    /// </summary>
+    public bool AllowSubmitWhileBusy
+    {
+        get => GetValue(AllowSubmitWhileBusyProperty);
+        set => SetValue(AllowSubmitWhileBusyProperty, value);
+    }
+
+    /// <summary>Buttons of the application under the messages, after copy, edit and the others (e.g. "Back to here").</summary>
+    public IEnumerable<RiceAiMessageAction>? MessageActions
+    {
+        get => GetValue(MessageActionsProperty);
+        set => SetValue(MessageActionsProperty, value);
+    }
+
+    /// <summary>
+    /// A likely next prompt, shown in the empty prompt box instead of the placeholder; Tab takes it into the box (e.g. a
+    /// follow-up question the assistant suggested). Null: the placeholder.
+    /// </summary>
+    public string? InlineSuggestion
+    {
+        get => GetValue(InlineSuggestionProperty);
+        set => SetValue(InlineSuggestionProperty, value);
+    }
+
+    /// <summary>
+    /// A "Back to latest" button over the bottom of the conversation while it is scrolled up; it says "New content" when
+    /// more came meanwhile. Default true.
+    /// </summary>
+    public bool ShowLatestButton
+    {
+        get => GetValue(ShowLatestButtonProperty);
+        set => SetValue(ShowLatestButtonProperty, value);
+    }
+
+    /// <summary>A button of <see cref="MessageActions"/> was clicked (after its command ran).</summary>
+    public event EventHandler<RiceAiMessageActionEventArgs>? MessageActionInvoked
+    {
+        add => AddHandler(MessageActionInvokedEvent, value);
+        remove => RemoveHandler(MessageActionInvokedEvent, value);
+    }
+
     public event EventHandler<RiceAiPromptEventArgs>? PromptSubmitted
     {
         add => AddHandler(PromptSubmittedEvent, value);
@@ -368,15 +461,125 @@ public class RiceAiChat : TemplatedControl
         remove => RemoveHandler(AttachRequestedEvent, value);
     }
 
+    /// <summary>
+    /// What ↑ and ↓ step through in the prompt box, the newest first (e.g. the prompts of every conversation); null:
+    /// the user messages of <see cref="ItemsSource"/>. Read when ↑ is first pressed after typing.
+    /// </summary>
+    public IEnumerable<string>? PromptHistory
+    {
+        get => GetValue(PromptHistoryProperty);
+        set => SetValue(PromptHistoryProperty, value);
+    }
+
+    /// <summary>↑ and ↓ in the prompt box step through what was sent, as in a terminal. Default true.</summary>
+    public bool AllowPromptHistory
+    {
+        get => GetValue(AllowPromptHistoryProperty);
+        set => SetValue(AllowPromptHistoryProperty, value);
+    }
+
+    /// <summary>Shift+Enter on a list item ("- ", "1. ") starts the next item; on an empty item it ends the list. Default true.</summary>
+    public bool ContinueLists
+    {
+        get => GetValue(ContinueListsProperty);
+        set => SetValue(ContinueListsProperty, value);
+    }
+
+    /// <summary>
+    /// When the conversation is laid out again (a narrower or wider window, steps opened above), the message read at the
+    /// top of the view stays there. Default true.
+    /// </summary>
+    public bool KeepReadingPosition
+    {
+        get => GetValue(KeepReadingPositionProperty);
+        set => SetValue(KeepReadingPositionProperty, value);
+    }
+
+    /// <summary>The caret in the prompt box (where <see cref="InsertText"/> puts its text).</summary>
+    public int CaretIndex
+    {
+        get => _textBox?.CaretIndex ?? Text?.Length ?? 0;
+        set
+        {
+            if (_textBox is { } box)
+                box.CaretIndex = value;
+        }
+    }
+
+    /// <summary>
+    /// Files were dropped on the chat or pasted, before they are taken: set <c>Handled</c> to take them in an own way
+    /// (e.g. a text file as a card with its content). Unhandled, they become <see cref="Attachments"/>; dropped with
+    /// Shift, their paths are put in the prompt at the caret (<see cref="InsertPaths"/>).
+    /// </summary>
+    public event EventHandler<RiceAiFilesEventArgs>? FilesReceived
+    {
+        add => AddHandler(FilesReceivedEvent, value);
+        remove => RemoveHandler(FilesReceivedEvent, value);
+    }
+
+    /// <summary>A file or picture of a sent message, or of the prompt box, was clicked (e.g. to open it).</summary>
+    public event EventHandler<RiceAiAttachmentEventArgs>? AttachmentClicked
+    {
+        add => AddHandler(AttachmentClickedEvent, value);
+        remove => RemoveHandler(AttachmentClickedEvent, value);
+    }
+
+    /// <summary>
+    /// The context menu of a file or picture was asked for (right click, the menu key): open an own menu at
+    /// <see cref="RiceAiAttachmentEventArgs.Target"/> and set <c>Handled</c>.
+    /// </summary>
+    public event EventHandler<RiceAiAttachmentEventArgs>? AttachmentContextRequested
+    {
+        add => AddHandler(AttachmentContextRequestedEvent, value);
+        remove => RemoveHandler(AttachmentContextRequestedEvent, value);
+    }
+
     protected override Type StyleKeyOverride => typeof(RiceAiChat);
 
     /// <summary>
     /// Sends the prompt (same as Enter): raises <see cref="PromptSubmitted"/>, executes <see cref="SubmitCommand"/>, then
     /// clears the prompt and the attachments. Nothing happens while <see cref="IsBusy"/> or without text and attachments.
     /// </summary>
-    public bool Submit()
+    public bool Submit() => SubmitCore(queue: false);
+
+    /// <summary>
+    /// Sends the prompt to wait for the running answer (same as Ctrl+Enter): like <see cref="Submit"/>, with
+    /// <see cref="RiceAiPrompt.Queue"/> set.
+    /// </summary>
+    public bool SubmitQueued() => SubmitCore(queue: true);
+
+    /// <summary>Puts text in the prompt box in place of the selection, at the caret.</summary>
+    public void InsertText(string text) => Insert(text, spaced: false);
+
+    /// <summary>Puts paths in the prompt box at the caret: quoted when they have white space, spaced from the words around.</summary>
+    public void InsertPaths(IEnumerable<string> paths)
     {
-        if (BuildPrompt() is not { } prompt)
+        var inserted = string.Join(' ', paths.Select(AiComposerText.QuotePath));
+        if (inserted.Length > 0)
+            Insert(inserted, spaced: true);
+    }
+
+    private void Insert(string inserted, bool spaced)
+    {
+        var current = Text ?? "";
+        var (start, end) = _textBox is { } box ? (box.SelectionStart, box.SelectionEnd) : (current.Length, current.Length);
+        var (text, caret) = AiComposerText.Insert(current, start, end, inserted, spaced);
+        SetCurrentValue(TextProperty, text);
+        PlaceCaret(caret);
+    }
+
+    private void PlaceCaret(int caret)
+    {
+        if (_textBox is not { } box)
+            return;
+        box.SelectionStart = caret;
+        box.SelectionEnd = caret;
+        box.CaretIndex = caret;
+    }
+
+    private bool SubmitCore(bool queue)
+    {
+        if (BuildPrompt(queue) is not { } prompt)
             return false;
         if (SubmitCommand is { } command && !command.CanExecute(prompt))
             return false;
@@ -406,8 +609,24 @@ public class RiceAiChat : TemplatedControl
     public void ScrollToEnd()
     {
         _stickToBottom = true;
+        _newContent = false;
         _scrollViewer?.ScrollToEnd();
+        UpdateLatestButton();
     }
+
+    /// <summary>Scrolls a message into view (e.g. the match of a find bar); the view stops following the answer.</summary>
+    public bool ScrollIntoView(RiceAiMessage message)
+    {
+        if (_itemsControl?.ContainerFromItem(message) is not { } container)
+            return false;
+        _stickToBottom = false;
+        container.BringIntoView();
+        UpdateLatestButton();
+        return true;
+    }
+
+    /// <summary>The "Back to latest" button is shown (for the tests).</summary>
+    internal bool IsLatestButtonShown => _latestButton?.IsVisible == true;
 
     /// <summary>Adds files as attachments (pictures get a thumbnail). Used by the file picker and drag and drop.</summary>
     public async Task AddFilesAsync(IEnumerable<IStorageItem> items)
@@ -442,10 +661,10 @@ public class RiceAiChat : TemplatedControl
     }
 
     /// <summary>The prompt that <see cref="Submit"/> would send; null when there is nothing to send or an answer runs.</summary>
-    internal RiceAiPrompt? BuildPrompt()
+    internal RiceAiPrompt? BuildPrompt(bool queue = false)
     {
         var text = Text?.Trim() ?? "";
-        if (IsBusy || (text.Length == 0 && Attachments.Count == 0))
+        if ((IsBusy && !AllowSubmitWhileBusy) || (text.Length == 0 && Attachments.Count == 0))
             return null;
 
         RiceAiSlashCommand? command = null;
@@ -463,6 +682,8 @@ public class RiceAiChat : TemplatedControl
             PermissionMode = SelectedPermissionMode,
             SlashCommand = command,
             Mentions = AiComposerText.MentionsIn(text, _pickedMentions),
+            WhileBusy = IsBusy,
+            Queue = queue,
         };
     }
 
@@ -478,7 +699,9 @@ public class RiceAiChat : TemplatedControl
             _textBox.LostFocus -= OnTextBoxLostFocus;
         }
         _scrollViewer?.ScrollChanged -= OnScrollChanged;
+        _itemsControl?.LayoutUpdated -= OnItemsLayoutUpdated;
         _suggestionList?.RemoveHandler(TappedEvent, OnSuggestionTapped);
+        _latestButton?.Click -= OnLatestClick;
 
         _textBox = e.NameScope.Find<TextBox>("PART_TextBox");
         _sendButton = e.NameScope.Find<Button>("PART_SendButton");
@@ -487,6 +710,10 @@ public class RiceAiChat : TemplatedControl
         _contextRing = e.NameScope.Find<RiceProgressRing>("PART_ContextRing");
         _suggestionPanel = e.NameScope.Find<Control>("PART_SuggestionPanel");
         _suggestionList = e.NameScope.Find<ListBox>("PART_SuggestionList");
+        _itemsControl = e.NameScope.Find<ItemsControl>("PART_ItemsControl");
+        _latestButton = e.NameScope.Find<Button>("PART_LatestButton");
+        _latestText = e.NameScope.Find<TextBlock>("PART_LatestText");
+        _latestButton?.Click += OnLatestClick;
 
         if (_textBox is not null)
         {
@@ -497,6 +724,8 @@ public class RiceAiChat : TemplatedControl
             _textBox.LostFocus += OnTextBoxLostFocus;
         }
         _scrollViewer?.ScrollChanged += OnScrollChanged;
+        _itemsControl?.LayoutUpdated += OnItemsLayoutUpdated;
+        _reading = null;
         _suggestionList?.AddHandler(TappedEvent, OnSuggestionTapped);
         if (_attachButton is not null)
             ToolTip.SetTip(_attachButton, RiceStrings.AiChatAttach);
@@ -504,6 +733,8 @@ public class RiceAiChat : TemplatedControl
         UpdateComposerState();
         UpdateContextRing();
         UpdateEmpty();
+        UpdatePlaceholder();
+        UpdateLatestButton();
         Dispatcher.UIThread.Post(ScrollToEnd, DispatcherPriority.Background);
     }
 
@@ -531,9 +762,19 @@ public class RiceAiChat : TemplatedControl
             UpdateEmpty();
             Dispatcher.UIThread.Post(ScrollToEnd, DispatcherPriority.Background);
         }
-        else if (property == TextProperty || property == IsBusyProperty)
+        else if (property == TextProperty || property == IsBusyProperty || property == AllowSubmitWhileBusyProperty)
         {
+            if (property == TextProperty && !_recalling)
+                _history.Reset();
             UpdateComposerState();
+        }
+        else if (property == PlaceholderTextProperty || property == InlineSuggestionProperty)
+        {
+            UpdatePlaceholder();
+        }
+        else if (property == ShowLatestButtonProperty)
+        {
+            UpdateLatestButton();
         }
         else if (property == ContextUsageProperty || property == ContextUsageTextProperty)
         {
@@ -573,15 +814,50 @@ public class RiceAiChat : TemplatedControl
         PseudoClasses.Set(":actions", ShowMessageActions);
     }
 
+    private bool CanSend => !string.IsNullOrWhiteSpace(Text) || Attachments.Count > 0;
+
+    // The send button stops the answer, unless a prompt can be sent while it is written.
+    private bool SendButtonStops => IsBusy && !(AllowSubmitWhileBusy && CanSend);
+
     private void UpdateComposerState()
     {
         PseudoClasses.Set(":busy", IsBusy);
+        PseudoClasses.Set(":stop", SendButtonStops);
         PseudoClasses.Set(":has-attachments", Attachments.Count > 0);
         if (_sendButton is null)
             return;
-        var canSend = !string.IsNullOrWhiteSpace(Text) || Attachments.Count > 0;
-        _sendButton.IsEnabled = IsBusy || canSend;
-        ToolTip.SetTip(_sendButton, IsBusy ? RiceStrings.AiChatStop : RiceStrings.AiChatSend);
+        _sendButton.IsEnabled = IsBusy || CanSend;
+        ToolTip.SetTip(_sendButton, SendButtonStops ? RiceStrings.AiChatStop
+            : IsBusy ? RiceStrings.AiChatSendWhileBusy : RiceStrings.AiChatSend);
+    }
+
+    // An inline suggestion takes the place of the placeholder; Tab takes it into the box.
+    private void UpdatePlaceholder()
+    {
+        var suggestion = InlineSuggestion is { Length: > 0 } s ? s : null;
+        PseudoClasses.Set(":inline-suggestion", suggestion is not null);
+        if (_textBox is null)
+            return;
+        _textBox.PlaceholderText = suggestion ?? PlaceholderText;
+        ToolTip.SetTip(_textBox, suggestion is null ? null : RiceStrings.AiChatAcceptSuggestion);
+    }
+
+    private void UpdateLatestButton()
+    {
+        if (_latestButton is null)
+            return;
+        var scrollable = _scrollViewer is { } sv && sv.Extent.Height > sv.Viewport.Height + BottomTolerance;
+        _latestButton.IsVisible = ShowLatestButton && !_stickToBottom && scrollable;
+        if (_latestText is not null)
+            _latestText.Text = _newContent ? RiceStrings.AiChatNewContent : RiceStrings.AiChatBackToLatest;
+        PseudoClasses.Set(":new-content", _newContent && _latestButton.IsVisible);
+    }
+
+    private void OnLatestClick(object? sender, RoutedEventArgs e)
+    {
+        ScrollToEnd();
+        _textBox?.Focus();
+        e.Handled = true;
     }
 
     private void UpdateContextRing()
@@ -632,11 +908,111 @@ public class RiceAiChat : TemplatedControl
         {
             if (_stickToBottom && AutoScroll)
                 sv.ScrollToEnd();
+            else if (e.ExtentDelta.Y > 0 && !_stickToBottom)
+                _newContent = true;
         }
         else if (e.OffsetDelta.Y != 0)
         {
             _stickToBottom = atBottom;
+            if (atBottom)
+                _newContent = false;
+            if (!_restoring)
+                RememberReading();
         }
+        UpdateLatestButton();
+    }
+
+    // ----- Reading position -----
+
+    private double TopOf(Control container, Visual items) => container.TranslatePoint(default, items)?.Y ?? 0;
+
+    /// <summary>The first message whose bottom is below the top of the view, and where it is.</summary>
+    private void RememberReading()
+    {
+        _reading = null;
+        if (_itemsControl is not { } items || _scrollViewer is not { } sv)
+            return;
+        var y = sv.Offset.Y;
+        int low = 0, high = items.ItemCount - 1, found = -1;
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (items.ContainerFromIndex(middle) is not { } container)
+                return;
+            if (TopOf(container, items) + container.Bounds.Height > y + 4)
+            {
+                found = middle;
+                high = middle - 1;
+            }
+            else
+            {
+                low = middle + 1;
+            }
+        }
+        if (found >= 0 && items.ContainerFromIndex(found) is { } top)
+            _reading = (top, TopOf(top, items) - y, top.Bounds.Height);
+    }
+
+    // After the conversation is laid out again the message read at the top stays there; in a message laid out to a
+    // new width, the place in it read at the top stays there.
+    private void OnItemsLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (_itemsControl is not { } items || _scrollViewer is not { } sv)
+            return;
+        var widthChanged = Math.Abs(items.Bounds.Width - _readingWidth) > 0.5;
+        _readingWidth = items.Bounds.Width;
+        if (!KeepReadingPosition || _stickToBottom || _reading is not { } r
+            || r.Container.GetVisualParent() is null || r.Container.DataContext is null)
+            return;
+
+        var top = TopOf(r.Container, items);
+        var height = r.Container.Bounds.Height;
+        var want = widthChanged && r.Delta < 0 && r.Height > 0 && Math.Abs(height - r.Height) > 0.5
+            ? top + -r.Delta / r.Height * height
+            : top - r.Delta;
+        want = Math.Clamp(want, 0, Math.Max(0, sv.Extent.Height - sv.Viewport.Height));
+        if (Math.Abs(want - sv.Offset.Y) > 0.5)
+        {
+            _restoring = true;
+            sv.Offset = new Vector(sv.Offset.X, want);
+            _restoring = false;
+        }
+        _reading = (r.Container, top - want, height);
+    }
+
+    // ----- Files and pictures of the messages -----
+
+    private void OnTapped(object? sender, TappedEventArgs e)
+    {
+        if (AttachmentAt(e.Source) is not { } hit)
+            return;
+        RaiseEvent(new RiceAiAttachmentEventArgs(AttachmentClickedEvent, hit.Attachment, hit.Message, hit.Chip));
+    }
+
+    private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (AttachmentAt(e.Source) is not { } hit)
+            return;
+        var args = new RiceAiAttachmentEventArgs(AttachmentContextRequestedEvent, hit.Attachment, hit.Message, hit.Chip);
+        RaiseEvent(args);
+        e.Handled = args.Handled;
+    }
+
+    // The chip of an attachment under the pointer, and its message (null in the prompt box); a button in it (remove) is not.
+    private (RiceAiAttachment Attachment, RiceAiMessage? Message, Control Chip)? AttachmentAt(object? source)
+    {
+        for (var visual = source as Visual; visual is not null && visual != this; visual = visual.GetVisualParent())
+        {
+            if (visual is Button)
+                return null;
+            if (visual is Control { DataContext: RiceAiAttachment attachment } chip && chip.Classes.Contains("ai-chip"))
+            {
+                var message = chip.GetVisualAncestors().TakeWhile(v => v != this).OfType<Control>()
+                    .Select(c => c.DataContext).OfType<RiceAiMessage>().FirstOrDefault();
+                return (attachment, message, chip);
+            }
+        }
+        return null;
     }
 
     // ----- Buttons of the templates (message actions, chips, suggestions, permission options) -----
@@ -648,7 +1024,7 @@ public class RiceAiChat : TemplatedControl
 
         if (button == _sendButton)
         {
-            if (IsBusy)
+            if (SendButtonStops)
                 Stop();
             else
                 Submit();
@@ -672,6 +1048,18 @@ public class RiceAiChat : TemplatedControl
 
         switch (button.Tag as string)
         {
+            case "message-action" when button.DataContext is RiceAiMessageAction action:
+                if (button.GetVisualAncestors().OfType<Control>().Select(c => c.DataContext).OfType<RiceAiMessage>()
+                        .FirstOrDefault() is not { } owner)
+                    break;
+                if (action.Command is { } command)
+                {
+                    if (!command.CanExecute(owner))
+                        break;
+                    command.Execute(owner);
+                }
+                RaiseEvent(new RiceAiMessageActionEventArgs(MessageActionInvokedEvent, owner, action));
+                break;
             case "suggestion" when button.DataContext is string suggestion:
                 SetCurrentValue(TextProperty, suggestion);
                 Submit();
@@ -752,16 +1140,32 @@ public class RiceAiChat : TemplatedControl
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = AllowAttachments && e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) && (AllowAttachments || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
-        if (!AllowAttachments || e.DataTransfer.TryGetFiles() is not { } files)
+        var asPaths = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if ((!AllowAttachments && !asPaths) || e.DataTransfer.TryGetFiles() is not { Length: > 0 } files)
             return;
         e.Handled = true;
-        await AddFilesAsync(files);
+        await TakeFilesAsync(files, e.KeyModifiers, pasted: false);
+    }
+
+    // FilesReceived first; unhandled, Shift puts the paths in the prompt, else the files become attachments.
+    private async Task TakeFilesAsync(IReadOnlyList<IStorageItem> files, KeyModifiers modifiers, bool pasted)
+    {
+        var args = new RiceAiFilesEventArgs(FilesReceivedEvent, files, modifiers, pasted);
+        RaiseEvent(args);
+        if (!args.Handled)
+        {
+            if (modifiers.HasFlag(KeyModifiers.Shift))
+                InsertPaths(files.Select(f => f.TryGetLocalPath()).OfType<string>());
+            else if (AllowAttachments)
+                await AddFilesAsync(files);
+        }
         _textBox?.Focus();
     }
 
@@ -774,7 +1178,7 @@ public class RiceAiChat : TemplatedControl
         var formats = await clipboard.GetDataFormatsAsync();
         if (formats.Contains(DataFormat.File) && await clipboard.TryGetFilesAsync() is { Length: > 0 } files)
         {
-            await AddFilesAsync(files);
+            await TakeFilesAsync(files, KeyModifiers.None, pasted: true);
         }
         else if (formats.Contains(DataFormat.Bitmap) && !formats.Contains(DataFormat.Text)
                  && await clipboard.TryGetBitmapAsync() is { } bitmap)
@@ -822,9 +1226,35 @@ public class RiceAiChat : TemplatedControl
             }
         }
 
+        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && string.IsNullOrEmpty(_textBox?.Text)
+            && InlineSuggestion is { Length: > 0 } suggestion && _textBox is { } box)
+        {
+            SetCurrentValue(TextProperty, suggestion);
+            box.CaretIndex = suggestion.Length;
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
-            Submit();
+            // Ctrl+Enter: after the running answer; Enter: now (the application may steer the answer with it).
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                SubmitQueued();
+            else
+                Submit();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Shift && ContinueLists && _textBox is { } listBox
+                 && listBox.SelectionStart == listBox.SelectionEnd
+                 && AiComposerText.ContinueList(listBox.Text ?? "", listBox.CaretIndex) is { } next)
+        {
+            var text = listBox.Text ?? "";
+            SetCurrentValue(TextProperty, text[..next.Start] + next.Text + text[next.End..]);
+            PlaceCaret(next.Start + next.Text.Length);
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Up or Key.Down && e.KeyModifiers == KeyModifiers.None && StepHistory(e.Key == Key.Up))
+        {
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && IsBusy)
@@ -833,6 +1263,31 @@ public class RiceAiChat : TemplatedControl
             e.Handled = true;
         }
     }
+
+    // ↑ / ↓ through what was sent; false: the key moves the caret.
+    private bool StepHistory(bool older)
+    {
+        if (!AllowPromptHistory || _textBox is not { } box || box.SelectionStart != box.SelectionEnd)
+            return false;
+        var next = _history.Step(older, box.Text ?? "", box.SelectionStart, box.SelectionEnd, SentPrompts);
+        if (next is null)
+            return false;
+        _recalling = true;
+        try
+        {
+            SetCurrentValue(TextProperty, next);
+        }
+        finally
+        {
+            _recalling = false;
+        }
+        PlaceCaret(next.Length);
+        return true;
+    }
+
+    private IEnumerable<string> SentPrompts() => PromptHistory
+        ?? ItemsSource?.OfType<RiceAiMessage>().Where(m => m.IsUser).Select(m => m.Text).Reverse()
+        ?? [];
 
     private void OnTextBoxPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
@@ -955,6 +1410,52 @@ internal sealed record AiSuggestionItem(object Source, string Title, string? Hin
 public class RiceAiPromptEventArgs(RoutedEvent routedEvent, RiceAiPrompt prompt) : RoutedEventArgs(routedEvent)
 {
     public RiceAiPrompt Prompt { get; } = prompt;
+}
+
+public class RiceAiMessageActionEventArgs(RoutedEvent routedEvent, RiceAiMessage message, RiceAiMessageAction action)
+    : RoutedEventArgs(routedEvent)
+{
+    public RiceAiMessage Message { get; } = message;
+
+    public RiceAiMessageAction Action { get; } = action;
+}
+
+/// <summary>The <see cref="RiceAiChat.MessageActions"/> a message gets (for the buttons under it).</summary>
+internal sealed class AiMessageActionsConverter : global::Avalonia.Data.Converters.IMultiValueConverter
+{
+    public static readonly AiMessageActionsConverter Instance = new();
+
+    public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture) =>
+        values is [IEnumerable<RiceAiMessageAction> actions, RiceAiMessage message]
+            ? actions.Where(a => a.IsFor(message)).ToList()
+            : null;
+}
+
+/// <summary>Files dropped on a <see cref="RiceAiChat"/> or pasted into it (<see cref="RiceAiChat.FilesReceived"/>).</summary>
+public class RiceAiFilesEventArgs(RoutedEvent routedEvent, IReadOnlyList<IStorageItem> files, KeyModifiers keyModifiers, bool isPasted)
+    : RoutedEventArgs(routedEvent)
+{
+    /// <summary>The files and folders.</summary>
+    public IReadOnlyList<IStorageItem> Files { get; } = files;
+
+    /// <summary>The keys held at the drop (Shift: as paths).</summary>
+    public KeyModifiers KeyModifiers { get; } = keyModifiers;
+
+    /// <summary>Pasted from the clipboard, not dropped.</summary>
+    public bool IsPasted { get; } = isPasted;
+}
+
+/// <summary>A file or picture of a message or of the prompt box (<see cref="RiceAiChat.AttachmentClicked"/>).</summary>
+public class RiceAiAttachmentEventArgs(RoutedEvent routedEvent, RiceAiAttachment attachment, RiceAiMessage? message, Control target)
+    : RoutedEventArgs(routedEvent)
+{
+    public RiceAiAttachment Attachment { get; } = attachment;
+
+    /// <summary>The sent message of the attachment; null in the prompt box.</summary>
+    public RiceAiMessage? Message { get; } = message;
+
+    /// <summary>The chip on screen, e.g. to open a context menu at it.</summary>
+    public Control Target { get; } = target;
 }
 
 public class RiceAiMessageEventArgs(RoutedEvent routedEvent, RiceAiMessage message) : RoutedEventArgs(routedEvent)

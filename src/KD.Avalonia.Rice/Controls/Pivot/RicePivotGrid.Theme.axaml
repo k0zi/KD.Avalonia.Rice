@@ -1,0 +1,38 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:pivot="clr-namespace:KD.Avalonia.Rice.Controls.Pivot">
+  <!-- The header, the rows and the line of the totals are drawn by PivotParts.cs with the brushes of the theme. -->
+  <ControlTheme x:Key="{x:Type pivot:RicePivotGrid}" TargetType="pivot:RicePivotGrid">
+    <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
+    <Setter Property="Background" Value="{DynamicResource RiceSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource RiceBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="True">
+          <DockPanel>
+            <Decorator Name="PART_HeaderHost" DockPanel.Dock="Top" />
+            <Decorator Name="PART_TotalsHost" DockPanel.Dock="Bottom" />
+            <Panel>
+              <ScrollViewer Name="PART_Scroller" Focusable="False"
+                            HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                            HorizontalContentAlignment="Left" VerticalContentAlignment="Top" />
+              <TextBlock Name="PART_NoData" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,24"
+                         Foreground="{DynamicResource RiceForegroundMutedBrush}" IsVisible="False" />
+            </Panel>
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:empty /template/ TextBlock#PART_NoData">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

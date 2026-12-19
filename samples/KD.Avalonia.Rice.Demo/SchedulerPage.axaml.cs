@@ -44,6 +44,10 @@ public partial class SchedulerPage : UserControl
         _events[^1].IsReadOnly = true;
 
         Scheduler.ItemsSource = _events;
+        Scheduler.DayKindSelector = DemoHolidays.KindOf;
+        Scheduler.RangeSelected += (_, e) => ChangeInfo.Text = e.Range.IsAllDay
+            ? $"Selected: {e.Range.Start.ToString("d", CultureInfo.CurrentCulture)} – {e.Range.LastDay.ToString("d", CultureInfo.CurrentCulture)}"
+            : $"Selected: {e.Range.Start.ToString("g", CultureInfo.CurrentCulture)} – {e.Range.End.ToString("t", CultureInfo.CurrentCulture)}";
         Scheduler.EventActivated += (_, e) =>
             RiceToast.ShowInfo($"{e.Event.Start:g} – {e.Event.End:t}", e.Event.Title);
         Scheduler.EventChanged += (_, e) =>

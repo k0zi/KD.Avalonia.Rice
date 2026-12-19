@@ -2,7 +2,7 @@ using Avalonia.Controls.Templates;
 
 namespace KD.Avalonia.Rice.Dialogs;
 
-/// <summary>Everything a <see cref="RiceDialogWindow"/> shows.</summary>
+/// <summary>Everything a dialog shows, and where.</summary>
 public sealed class DialogOptions
 {
     /// <summary>Window title; not displayed (the dialog has no title bar), used by the task switcher and screen readers.</summary>
@@ -22,4 +22,10 @@ public sealed class DialogOptions
     public double Width { get; set; } = 420;
 
     public double MaxWidth { get; set; } = double.PositiveInfinity;
+
+    /// <summary>A window of its own or a layer over the owner's content. Default: a window where there are windows.</summary>
+    public DialogPresentation Presentation { get; set; }
+
+    /// <summary>A click beside a dialog shown over the content answers it like Esc. Default false.</summary>
+    public bool CloseOnOverlayClick { get; set; }
 }

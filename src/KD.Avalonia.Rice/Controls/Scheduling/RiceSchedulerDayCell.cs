@@ -7,20 +7,22 @@ namespace KD.Avalonia.Rice.Controls.Scheduling;
 
 /// <summary>
 /// The background of one day of a <see cref="RiceScheduler"/> row: the day number (month view) and the grid lines.
-/// Pseudo classes: <c>:today</c>, <c>:other-month</c>, <c>:weekend</c>, <c>:drop-target</c> (a dragged event would land here).
+/// Pseudo classes: <c>:today</c>, <c>:other-month</c>, <c>:weekend</c> (a day off), <c>:holiday</c>, <c>:selected</c> (in the
+/// selected range), <c>:drop-target</c> (a dragged event would land here).
 /// </summary>
 public class RiceSchedulerDayCell : TemplatedControl
 {
     public static readonly StyledProperty<bool> ShowDayNumberProperty =
         AvaloniaProperty.Register<RiceSchedulerDayCell, bool>(nameof(ShowDayNumber), true);
 
-    internal RiceSchedulerDayCell(DateTime date, bool otherMonth)
+    internal RiceSchedulerDayCell(DateTime date, bool otherMonth, SchedulerDayKind kind)
     {
         Date = date.Date;
         DayNumber = date.Day.ToString(CultureInfo.CurrentCulture);
         PseudoClasses.Set(":today", Date == DateTime.Today);
         PseudoClasses.Set(":other-month", otherMonth);
-        PseudoClasses.Set(":weekend", date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
+        PseudoClasses.Set(":weekend", kind == SchedulerDayKind.DayOff);
+        PseudoClasses.Set(":holiday", kind == SchedulerDayKind.Holiday);
     }
 
     public DateTime Date { get; }
@@ -40,6 +42,8 @@ public class RiceSchedulerDayCell : TemplatedControl
         base.OnApplyTemplate(e);
         e.NameScope.Find<TextBlock>("PART_DayNumber")?.Text = DayNumber;
     }
+
+    internal void SetSelected(bool selected) => PseudoClasses.Set(":selected", selected);
 
     internal void SetDropTarget(bool target) => PseudoClasses.Set(":drop-target", target);
 }

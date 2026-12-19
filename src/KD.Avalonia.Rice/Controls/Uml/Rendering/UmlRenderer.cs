@@ -7,11 +7,13 @@ namespace KD.Avalonia.Rice.Controls.Uml;
 /// Paints a <see cref="UmlScene"/>. Geometries, pens and formatted texts are cached; a new renderer is made when the
 /// scene, the brushes or the font change.
 /// </summary>
-internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushes, AvaloniaTextMeasurer text, BoxShadows shadow)
+internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushes, AvaloniaTextMeasurer text, BoxShadows shadow,
+    bool diagramColors = true)
 {
     private readonly Dictionary<UmlPrim, Geometry> _geometries = [];
     private readonly Dictionary<TextPrim, FormattedText> _texts = [];
-    private readonly Dictionary<(UmlBrush, double, UmlStroke), IPen?> _pens = [];
+    private readonly Dictionary<(UmlBrush, double, UmlStroke, Color?), IPen?> _pens = [];
+    private readonly Dictionary<Color, IBrush> _colors = [];
     private readonly IBrush _shadowBrush = new SolidColorBrush(shadow.Count > 0 ? shadow[0].Color : Color.FromArgb(0x30, 0, 0, 0));
 
     public UmlScene Scene { get; } = scene;
@@ -44,12 +46,14 @@ internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushe
         }
     }
 
-    public IPen? Pen(UmlBrush role, double thickness, UmlStroke style = UmlStroke.Solid)
+    public IPen? Pen(UmlBrush role, double thickness, UmlStroke style = UmlStroke.Solid, Color? color = null)
     {
-        if (_pens.TryGetValue((role, thickness, style), out var pen))
+        if (!diagramColors)
+            color = null;
+        if (_pens.TryGetValue((role, thickness, style, color), out var pen))
             return pen;
-        var brush = brushes(role);
-        pen = brush is null || role == UmlBrush.None ? null : new Pen(brush, thickness,
+        var brush = color is { } c ? ColorBrush(c) : brushes(role);
+        pen = brush is null || (role == UmlBrush.None && color is null) ? null : new Pen(brush, thickness,
             style switch
             {
                 UmlStroke.Dashed => new DashStyle([4, 3], 0),
@@ -57,18 +61,26 @@ internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushe
                 _ => null,
             },
             style == UmlStroke.Dotted ? PenLineCap.Round : PenLineCap.Flat, PenLineJoin.Round);
-        _pens[(role, thickness, style)] = pen;
+        _pens[(role, thickness, style, color)] = pen;
         return pen;
     }
 
-    private IBrush? Brush(UmlBrush role) => role == UmlBrush.None ? null : brushes(role);
+    private IBrush? Brush(UmlBrush role, Color? color = null) =>
+        diagramColors && color is { } c ? ColorBrush(c) : role == UmlBrush.None ? null : brushes(role);
+
+    private IBrush ColorBrush(Color color)
+    {
+        if (!_colors.TryGetValue(color, out var brush))
+            _colors[color] = brush = new SolidColorBrush(color);
+        return brush;
+    }
 
     // ---- shapes ----
 
     private void DrawShape(DrawingContext context, ShapePrim s)
     {
-        var fill = Brush(s.Fill);
-        var pen = Pen(s.Stroke, s.Thickness, s.StrokeStyle);
+        var fill = Brush(s.Fill, s.FillColor);
+        var pen = Pen(s.Stroke, s.Thickness, s.StrokeStyle, s.StrokeColor);
         var r = s.Rect;
         switch (s.Shape)
         {
@@ -99,7 +111,7 @@ internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushe
         context.DrawGeometry(fill, pen, geometry);
 
         // Second parts drawn in the header color: the frame title tag, the 3D faces of a node, the top of a cylinder.
-        var header = Brush(UmlBrush.Header);
+        var header = Brush(UmlBrush.Header, s.FillColor);
         switch (s.Shape)
         {
             case UmlShape.Frame:
@@ -282,7 +294,7 @@ internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushe
 
     private void DrawLine(DrawingContext context, LinePrim l)
     {
-        var pen = Pen(l.Brush, l.Thickness, l.Style);
+        var pen = Pen(l.Brush, l.Thickness, l.Style, l.Color);
         if (pen is null || l.Points.Count < 2)
             return;
         if (l.Points.Count == 2)
@@ -320,8 +332,8 @@ internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushe
         var d = h.Direction;
         var n = new Vector(-d.Y, d.X);
         var tip = h.Tip;
-        var stroke = Pen(h.Brush, 1.25);
-        var solid = Brush(h.Brush);
+        var stroke = Pen(h.Brush, 1.25, color: h.Color);
+        var solid = Brush(h.Brush, h.Color);
         var hollow = Brush(UmlBrush.Background);
         switch (h.Head)
         {
@@ -549,7 +561,7 @@ internal sealed class UmlRenderer(UmlScene scene, Func<UmlBrush, IBrush?> brushe
             return;
         if (!_texts.TryGetValue(t, out var formatted))
         {
-            formatted = text.Format(t.Text, t.FontSize, t.Bold, t.Italic, Brush(t.Brush));
+            formatted = text.Format(t.Text, t.FontSize, t.Bold, t.Italic, Brush(t.Brush, t.Color));
             if (t.Center)
             {
                 formatted.MaxTextWidth = Math.Max(1, t.Size.Width + 1);

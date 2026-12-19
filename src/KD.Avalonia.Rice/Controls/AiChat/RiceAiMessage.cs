@@ -18,6 +18,7 @@ public class RiceAiMessage : RiceAiObservable
     private RiceAiFeedback _feedback;
     private bool _isEditing;
     private string? _editText;
+    private bool _isQueued;
 
     public RiceAiMessage()
     {
@@ -127,8 +128,96 @@ public class RiceAiMessage : RiceAiObservable
         set => SetField(ref _editText, value);
     }
 
+    /// <summary>
+    /// A user message waiting for the running answer to end (sent with <see cref="RiceAiChat.AllowSubmitWhileBusy"/>):
+    /// its bubble is dimmed and says <see cref="RiceStrings.AiChatQueued"/>.
+    /// </summary>
+    public bool IsQueued
+    {
+        get => _isQueued;
+        set => SetField(ref _isQueued, value);
+    }
+
+    /// <summary>
+    /// Marks every place of <paramref name="text"/> (case ignored) in the Markdown text of the answer, like the matches of
+    /// a find bar; <paramref name="current"/> (0 based, counted over the text parts in order) is marked stronger. Null
+    /// text clears the marks. The number of places is <see cref="RiceAiTextPart.HighlightCount"/> summed over the parts.
+    /// </summary>
+    public void Highlight(string? text, int current = -1) => OnUiThread(() =>
+    {
+        var before = 0;
+        foreach (var (part, steps) in TextParts(Parts, null))
+        {
+            var count = RiceAiTextPart.CountOf(part.Text, text);
+            part.HighlightText = text;
+            part.CurrentHighlight = current >= before && current < before + count ? current - before : -1;
+            // The current match in folded steps opens them.
+            if (part.CurrentHighlight >= 0 && steps is not null)
+                steps.IsExpanded = true;
+            before += count;
+        }
+    });
+
     /// <summary>All the text parts, e.g. for copying.</summary>
-    public string Text => string.Join("\n\n", Parts.OfType<RiceAiTextPart>().Select(p => p.Text).Where(t => t.Length > 0));
+    public string Text => string.Join("\n\n", AllParts().OfType<RiceAiTextPart>().Select(p => p.Text).Where(t => t.Length > 0));
+
+    /// <summary>The parts, with the parts in folded steps (<see cref="RiceAiStepsPart"/>) in their place.</summary>
+    public IEnumerable<RiceAiPart> AllParts() => Flatten(Parts);
+
+    private static IEnumerable<RiceAiPart> Flatten(IEnumerable<RiceAiPart> parts)
+    {
+        foreach (var part in parts)
+        {
+            if (part is RiceAiStepsPart steps)
+            {
+                foreach (var inner in Flatten(steps.Parts))
+                    yield return inner;
+            }
+            else
+            {
+                yield return part;
+            }
+        }
+    }
+
+    private static IEnumerable<(RiceAiTextPart Part, RiceAiStepsPart? Steps)> TextParts(IEnumerable<RiceAiPart> parts, RiceAiStepsPart? steps)
+    {
+        foreach (var part in parts)
+        {
+            if (part is RiceAiTextPart text)
+                yield return (text, steps);
+            else if (part is RiceAiStepsPart inner)
+                foreach (var nested in TextParts(inner.Parts, steps ?? inner))
+                    yield return nested;
+        }
+    }
+
+    /// <summary>
+    /// Folds the work of the answer into one line: every part before its final text (tool calls, thinking, the text
+    /// between them) goes into a <see cref="RiceAiStepsPart"/> in their place, closed. Nothing happens (null) when there
+    /// is no tool call or thinking before the final text. Call it when the answer has ended.
+    /// </summary>
+    public RiceAiStepsPart? CollapseSteps(TimeSpan? duration = null, string? title = null)
+    {
+        var steps = new RiceAiStepsPart { Duration = duration, Title = title };
+        var folded = OnUiThread(() =>
+        {
+            var end = Parts.Count;
+            if (end > 0 && Parts[end - 1] is RiceAiTextPart)
+                end--;
+            if (!Parts.Take(end).Any(p => p is RiceAiToolCallPart or RiceAiThinkingPart or RiceAiPermissionPart or RiceAiStepsPart))
+                return false;
+            var moved = Parts.Take(end).ToList();
+            for (var i = 0; i < end; i++)
+                Parts.RemoveAt(0);
+            foreach (var part in moved)
+                steps.Parts.Add(part);
+            Parts.Insert(0, steps);
+            OnPropertyChanged(nameof(Text));
+            return true;
+        });
+        return !folded.IsCompleted || folded.Result ? steps : null;
+    }
 
     public bool IsUser => Role == RiceAiRole.User;
     public bool IsAssistant => Role == RiceAiRole.Assistant;
@@ -242,9 +331,9 @@ public class RiceAiMessage : RiceAiObservable
     {
         EndThinkingCore();
         FlushText();
-        foreach (var permission in Parts.OfType<RiceAiPermissionPart>())
+        foreach (var permission in AllParts().OfType<RiceAiPermissionPart>())
             permission.Cancel();
-        foreach (var tool in Parts.OfType<RiceAiToolCallPart>().Where(t => t.IsRunning))
+        foreach (var tool in AllParts().OfType<RiceAiToolCallPart>().Where(t => t.IsRunning))
             tool.Status = status == RiceAiMessageStatus.Complete ? RiceAiToolCallStatus.Succeeded : RiceAiToolCallStatus.Failed;
         if (errorText is not null)
             ErrorText = errorText;
@@ -262,7 +351,7 @@ public class RiceAiMessage : RiceAiObservable
 
     private void EndThinkingCore(TimeSpan? duration = null)
     {
-        foreach (var thinking in Parts.OfType<RiceAiThinkingPart>().Where(t => t.IsActive))
+        foreach (var thinking in AllParts().OfType<RiceAiThinkingPart>().Where(t => t.IsActive))
             thinking.End(duration);
     }
 

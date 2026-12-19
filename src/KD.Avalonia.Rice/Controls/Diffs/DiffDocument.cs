@@ -303,6 +303,38 @@ public sealed partial class DiffDocument
         return text.ToString();
     }
 
+    /// <summary>
+    /// <paramref name="text"/> with its lines <paramref name="start"/>..+<paramref name="count"/> (0 based) replaced by
+    /// <paramref name="replacement"/>; the line breaks of the text (<c>\r\n</c> or <c>\n</c>) and a break at its end are kept.
+    /// </summary>
+    internal static string ReplaceLines(string? text, int start, int count, IReadOnlyList<string> replacement)
+    {
+        text ??= "";
+        var eol = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = SplitLines(text).ToList();
+        start = Math.Clamp(start, 0, lines.Count);
+        lines.RemoveRange(start, Math.Clamp(count, 0, lines.Count - start));
+        lines.InsertRange(start, replacement);
+        var result = string.Join(eol, lines);
+        return text.EndsWith('\n') && lines.Count > 0 ? result + eol : result;
+    }
+
+    /// <summary>The identifier (letters, digits, <c>_</c>) at <paramref name="column"/> of a line; empty between words.</summary>
+    internal static TextRange WordAt(string line, int column)
+    {
+        static bool IsWord(char c) => char.IsLetterOrDigit(c) || c == '_';
+        column = Math.Clamp(column, 0, line.Length);
+        if (column == line.Length || !IsWord(line[column]))
+            return new TextRange(column, 0);
+        var start = column;
+        while (start > 0 && IsWord(line[start - 1]))
+            start--;
+        var end = column;
+        while (end < line.Length && IsWord(line[end]))
+            end++;
+        return new TextRange(start, end - start);
+    }
+
     /// <summary>The lines of a text; a line break at the end does not start another line.</summary>
     internal static IReadOnlyList<string> SplitLines(string? text)
     {

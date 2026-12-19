@@ -1,6 +1,6 @@
 # RiceScheduler
 
-Calendar of events with a month, a week and a day view, like the calendar of a mail client. The header has a Today
+Calendar of events with a month, a week, a day and a year view, like the calendar of a mail client. The header has a Today
 button, the previous / next arrows, the title of the shown period and a switch between the views.
 
 <picture>
@@ -13,6 +13,13 @@ button, the previous / next arrows, the title of the shown period and a switch b
 - **Week** and **Day**: the hours of the days, the timed events as blocks (overlapping events side by side), all day
   and multi day events in a strip above. The hours outside the working day and the weekends are shaded, today's column
   is tinted and a line marks the current time. Clicking a day's header opens that day.
+- **Year** (with `AvailableViews="All"`): twelve small months; stripes under a day stand for its events, in their colors
+  (up to three, then a "+"); all day events tint their days. Double click a day to open it, click the name of a month to open that.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/scheduler-year-dark.png" />
+  <img src="images/scheduler-year.png" alt="RiceScheduler, year view with selected days" width="800" />
+</picture>
 
 ```xml
 <!-- xmlns:sched="clr-namespace:KD.Avalonia.Rice.Controls.Scheduling;assembly=KD.Avalonia.Rice" -->
@@ -56,15 +63,39 @@ Before a drag or resize changes an event, `EventChanging` is raised (`e.Event`, 
 Keys (when the scheduler has the focus): PageUp / PageDown page back and forth, Home goes to today, Enter activates the
 selected event.
 
+## Selecting days
+
+With `CanSelectRange` dragging over empty days (month and year view, all day strip) or hours (week and day view) selects
+them; Shift + click on another day extends selected days. `SelectedRange` holds the selection (`Start`, `End` exclusive, `IsAllDay`, `LastDay`);
+`RangeSelected` is raised when the mouse is released, e.g. to ask for a vacation of these days.
+
+Keys: the arrows move the selection, with Shift they extend it, Enter raises `RangeSelected`. Escape gives up
+while dragging.
+
+## Days off and holidays
+
+`DayKindSelector` tells what a day is: `Normal`, `DayOff` (shaded like a weekend) or `Holiday` (in a color of its own).
+Without it Saturday and Sunday are days off.
+
+```csharp
+Scheduler.DayKindSelector = day => holidays.Contains(day) ? SchedulerDayKind.Holiday
+    : day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? SchedulerDayKind.DayOff : SchedulerDayKind.Normal;
+```
+
 ## Properties
 
 | Member | Default | Description |
 |--------|---------|-------------|
 | `ItemsSource` | `null` | The `RiceCalendarEvent`s. |
-| `ViewMode` | `Month` | `Month`, `Week` or `Day` (two way; the header switch sets it). |
+| `ViewMode` | `Month` | `Month`, `Week`, `Day` or `Year` (two way; the header switch sets it). |
+| `AvailableViews` | `Month, Week, Day` | The views in the switch; `All` adds the year. |
 | `DisplayDate` | today | A day of the shown month / week, or the shown day (two way). |
 | `FirstDayOfWeek` | culture | The first column of the weeks. |
 | `SelectedEvent` | `null` | The clicked event (two way); drawn with a stronger tint and an outline. |
+| `CanSelectRange` | `false` | Days and hours can be selected. |
+| `SelectedRange` | `null` | The selection (two way). |
+| `DayKindSelector` | `null` | `Func<DateTime, SchedulerDayKind>`, see above. |
+| `DayActivated` | | Event: a day of the year view was double clicked. Set `Handled` to keep the day view from opening. |
 | `HourHeight` | `48` | Height of an hour in the week and day views (20–200). |
 | `SnapMinutes` | `15` | Step of dragged and resized times (1–60). |
 | `DayStartHour` | `7` | The hour the week and day views open scrolled to. |
@@ -79,10 +110,11 @@ selected event.
 
 ## Styling
 
-The views are built from `RiceSchedulerDayCell` (pseudo classes `:today`, `:other-month`, `:weekend`, `:drop-target`)
+The views are built from `RiceSchedulerDayCell` (pseudo classes `:today`, `:other-month`, `:weekend`, `:holiday`, `:selected`, `:drop-target`)
 and `RiceSchedulerEventChip` (`:bar`, `:dot`, `:block`, `:selected`, `:dragging`, `:past`, `:continues-before`,
 `:continues-after`; `EventBrush` is the event's color). Brushes: `RiceSchedulerGridBrush` (half hour lines),
-`RiceSchedulerOffHoursBrush`, `RiceSchedulerTodayBrush`, `RiceSchedulerNowBrush`; the background is the translucent
+`RiceSchedulerOffHoursBrush`, `RiceSchedulerTodayBrush`, `RiceSchedulerNowBrush`, `RiceSchedulerSelectionBrush`,
+`RiceSchedulerHolidayBrush`; the background is the translucent
 `RiceGradientSurfaceBrush` in [gradient windows](rice-window.md#gradient-background). Texts: `RiceStrings.SchedulerToday`,
-`SchedulerPrevious`, `SchedulerNext`, `SchedulerMonth`, `SchedulerWeek`, `SchedulerDay`, `SchedulerAllDay`,
+`SchedulerPrevious`, `SchedulerNext`, `SchedulerMonth`, `SchedulerWeek`, `SchedulerDay`, `SchedulerYear`, `SchedulerAllDay`,
 `SchedulerMore`. Day and month names come from the current culture.

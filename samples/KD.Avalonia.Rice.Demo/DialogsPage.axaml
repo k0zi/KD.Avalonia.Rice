@@ -23,6 +23,17 @@
         </WrapPanel>
       </rice:RiceGroupBox>
 
+      <rice:RiceGroupBox Header="Inside the window">
+        <StackPanel Spacing="8">
+          <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                     Text="Where there is no second window (in a browser, on a phone) a dialog covers the window it belongs to. On the desktop it can be asked for." />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Name="OverlayButton" Content="Message" />
+            <Button Name="OverlayStackButton" Content="A dialog that opens another" />
+          </WrapPanel>
+        </StackPanel>
+      </rice:RiceGroupBox>
+
       <rice:RiceGroupBox Header="Splash screen">
         <StackPanel Spacing="8">
           <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource RiceForegroundMutedBrush}"

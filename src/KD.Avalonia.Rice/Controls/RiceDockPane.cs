@@ -215,7 +215,8 @@ public class RiceDockPane : HeaderedContentControl
         if (change.Property == IsCollapsedProperty)
             layout.OnPaneCollapsedChanged(this);
         else if (change.Property == HeaderProperty || change.Property == IconProperty || change.Property == HeaderActionsProperty
-                 || change.Property == CanCloseProperty || change.Property == CanCollapseProperty || change.Property == IsBusyProperty)
+                 || change.Property == CanCloseProperty || change.Property == CanCollapseProperty || change.Property == IsBusyProperty
+                 || change.Property == ToolTip.TipProperty) // its tab and strip button take the new tip
             layout.OnPaneChromeChanged(this);
         else if (change.Property == SizeProperty)
             layout.OnLayoutChanged();

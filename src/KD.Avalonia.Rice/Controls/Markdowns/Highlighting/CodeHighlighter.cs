@@ -39,6 +39,7 @@ public static class CodeHighlighter
         ["yaml"] = "yaml", ["yml"] = "yaml",
         ["plantuml"] = "plantuml", ["puml"] = "plantuml", ["uml"] = "plantuml",
         ["mermaid"] = "mermaid", ["mmd"] = "mermaid",
+        ["il"] = "il", ["msil"] = "il", ["cil"] = "il",
     };
 
     private static readonly Dictionary<string, Language> Languages = new()
@@ -107,6 +108,15 @@ public static class CodeHighlighter
             (CodeTokenKind.Keyword, @"\b(?:" + string.Join("|", "flowchart graph sequenceDiagram classDiagram stateDiagram stateDiagram-v2 erDiagram gantt pie mindmap journey gitGraph timeline subgraph end direction participant actor activate deactivate note loop alt else opt par and critical break rect autonumber class state section title dateFormat axisFormat excludes showData root TD TB BT LR RL as of left right over".Split(' ')) + @")\b"),
             (CodeTokenKind.Attribute, @"<<[^>\n]*>>|:::\w+"),
             (CodeTokenKind.Operator, @"[<ox]?[-.=]{2,}[>ox]?|[|}][|o]--?[|o][|{]|-{1,2}>>|-[x)]|\|[^|\n]*\|")),
+        ["il"] = Build(
+            (CodeTokenKind.Comment, @"//[^\n]*|/\*[\s\S]*?\*/"),
+            (CodeTokenKind.String, "\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'"),
+            (CodeTokenKind.Attribute, @"\bIL_[0-9a-fA-F]+\b"),
+            (CodeTokenKind.Keyword, @"(?<![\w.])\.[a-z][a-z_]*\b"),
+            (CodeTokenKind.Type, @"\[[^\]\n]+\]"),
+            (CodeTokenKind.Keyword, Words("abstract ansi assembly auto beforefieldinit bool char cil class default extends famandassem family famorassem final float32 float64 hidebysig implements initonly instance int16 int32 int64 int8 interface literal managed native nested object private public rtspecialname runtime sealed sequential specialname static string strict uint16 uint32 uint64 uint8 unmanaged valuetype vararg virtual void newslot explicit modreq modopt pinned typedref unsigned")),
+            (CodeTokenKind.Operator, @"(?<=^[ \t]*(?:IL_[0-9a-fA-F]+:[ \t]*)?)[a-z][a-z0-9]*(?:\.[a-z0-9]+)*\b(?![:(<])"),
+            (CodeTokenKind.Number, @"\b(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b")),
     };
 
     private static string Words(string words) => @"\b(?:" + string.Join("|", words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape)) + @")\b";

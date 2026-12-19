@@ -20,8 +20,8 @@ buttons and drag to reorder (`RiceTabView`), an Office like ribbon (`RiceRibbon`
 (`RicePropertyGrid`), an activity timeline (`RiceTimeline`), a kanban board with drag and drop (`RiceKanbanBoard`), a light
 code editor with syntax colors and line numbers (`RiceCodeEditor`), a read only code view with squiggles, search hits and
 tool tips (`RiceCodeView`, colored by code decorators of your own or the built in ones), Visual Studio like docking of tool windows and
-documents with drag and drop, floating windows, auto hide, maximize, busy panes and a list of the tabs out of sight (`RiceDockLayout`), a calendar with month, week and day views (`RiceScheduler`), a diff view of two
-texts (`RiceDiffView`), UML diagrams of all 14 types (`UmlDiagramView`, read from and written to
+documents with drag and drop, floating windows, auto hide, maximize, busy panes and a list of the tabs out of sight (`RiceDockLayout`), a calendar with month, week, day and year views (`RiceScheduler`), a timeline of absences and bookings per person (`RiceResourceTimeline`), an organization chart with drag and drop (`RiceOrgChart`), a pivot grid (`RicePivotGrid`), a diff view of two
+texts with resizable halves, hover, Ctrl+click navigation and an editable new side (`RiceDiffView`), UML diagrams of all 14 types (`UmlDiagramView`, read from and written to
 PlantUML), dialogs with the system icons (`RiceDialog`), toast notifications (`RiceToast`), a Markdown view with syntax colored code and Mermaid diagrams (`MarkdownView`, `MermaidView`) and 23 chart
 controls (column, bar, line, area, pie, donut, radar, scatter, bubble, heatmap, funnel, treemap, waterfall, gantt, gauge, …).
 
@@ -97,7 +97,11 @@ The side menu (`RiceSideMenu`) and the title bar of `RiceWindow` are on every sc
   </tr>
   <tr>
     <td width="50%" valign="top"><b><a href="docs/rice-code-view.md">Code view</a></b><br /><code>RiceCodeView</code>, code decorators<br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/code-view.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/code-view.png" alt="Code view" width="400" /></a></td>
-    <td width="50%" valign="top"></td>
+    <td width="50%" valign="top"><b><a href="docs/rice-resource-timeline.md">Resource timeline</a></b><br /><code>RiceResourceTimeline</code><br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/resource-timeline.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/resource-timeline.png" alt="Resource timeline" width="400" /></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b><a href="docs/rice-org-chart.md">Organization chart</a></b><br /><code>RiceOrgChart</code><br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/org-chart.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/org-chart.png" alt="Organization chart" width="400" /></a></td>
+    <td width="50%" valign="top"><b><a href="docs/rice-pivot-grid.md">Pivot grid</a></b><br /><code>RicePivotGrid</code><br /><a href="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/pivot-grid.png"><img src="https://raw.githubusercontent.com/k0zi/KD.Avalonia.Rice/main/docs/images/pivot-grid.png" alt="Pivot grid" width="400" /></a></td>
   </tr>
 </table>
 
@@ -289,7 +293,11 @@ private async void OnPromptSubmitted(object? sender, RiceAiPromptEventArgs e)
   (`await answer.RequestPermissionAsync(...)`: allow once / always allow / deny).
 - Prompt box with attachments (picker, drop, paste), model / effort / permission mode selectors, a context usage ring
   and a stop button; "/" lists `SlashCommands`, "@" asks `MentionProvider`.
-- Copy, regenerate, edit and rating buttons, an empty state with suggested prompts. See [docs/rice-ai-chat.md](docs/rice-ai-chat.md).
+- Copy, regenerate, edit and rating buttons and buttons of your own under the messages, an empty state with suggested prompts.
+- Prompts sent while an answer runs (Enter steers, Ctrl+Enter queues), ↑ / ↓ through what was sent, list continuation
+  on Shift+Enter, files dropped with Shift as paths, clickable sent files, the work of an answer folded into one line,
+  an inline next-prompt suggestion taken with Tab, a "Back to latest" button that keeps the place read, and find marks
+  in the answers. See [docs/rice-ai-chat.md](docs/rice-ai-chat.md).
 
 ### Progress ring, progress bar, spinner and loading overlay
 

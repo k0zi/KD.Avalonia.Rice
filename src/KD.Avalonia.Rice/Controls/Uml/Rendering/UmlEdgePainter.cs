@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 
 namespace KD.Avalonia.Rice.Controls.Uml;
 
@@ -25,6 +26,10 @@ internal sealed class UmlEdgePainter(UmlStyle style)
         public string? Note { get; init; }
         /// <summary>Messages go on the side of the line away from this point (the middle of the diagram).</summary>
         public Point? AwayFrom { get; init; }
+        /// <summary>A color of the diagram's own for the line and its heads (Mermaid <c>linkStyle stroke</c>).</summary>
+        public Color? Color { get; init; }
+        /// <summary>A color of the diagram's own for the label (Mermaid <c>linkStyle color</c>).</summary>
+        public Color? LabelColor { get; init; }
     }
 
     /// <summary>How far the line stops before the tip, so it does not show through hollow heads.</summary>
@@ -61,11 +66,11 @@ internal sealed class UmlEdgePainter(UmlStyle style)
             UmlGeometry.ShortenEnd(line, HeadInset(edge.ToHead));
             UmlGeometry.ShortenStart(line, HeadInset(edge.FromHead));
         }
-        scene.Add(new LinePrim { Points = line, Curve = edge.Curve, Style = edge.Stroke, Thickness = edge.Thickness }, item);
+        scene.Add(new LinePrim { Points = line, Curve = edge.Curve, Style = edge.Stroke, Thickness = edge.Thickness, Color = edge.Color }, item);
         if (edge.ToHead != UmlArrowHead.None)
-            scene.Add(new HeadPrim { Tip = tip, Direction = endDirection, Head = edge.ToHead }, item);
+            scene.Add(new HeadPrim { Tip = tip, Direction = endDirection, Head = edge.ToHead, Color = edge.Color }, item);
         if (edge.FromHead != UmlArrowHead.None)
-            scene.Add(new HeadPrim { Tip = tail, Direction = startDirection, Head = edge.FromHead }, item);
+            scene.Add(new HeadPrim { Tip = tail, Direction = startDirection, Head = edge.FromHead, Color = edge.Color }, item);
 
         var flat = UmlGeometry.Flatten(points, edge.Curve);
         var bounds = UmlGeometry.BoundsOf(flat).Inflate(8);
@@ -81,7 +86,7 @@ internal sealed class UmlEdgePainter(UmlStyle style)
                 var side = normal * edge.LabelSide;
                 at += side * (Math.Abs(side.X) * (size.Width / 2 + 9) + Math.Abs(side.Y) * (size.Height / 2 + 6));
             }
-            bounds = bounds.Union(PaintLabel(scene, label, at, item, edge.LabelDirection, direction));
+            bounds = bounds.Union(PaintLabel(scene, label, at, item, edge.LabelDirection, direction, edge.LabelColor));
         }
 
         if (edge.Messages is { Count: > 0 } messages)
@@ -107,13 +112,15 @@ internal sealed class UmlEdgePainter(UmlStyle style)
 
     /// <summary>Label on a small pill of the background color, centered on the line.</summary>
     public Rect PaintLabel(UmlScene scene, string label, Point at, int item, UmlLabelDirection labelDirection = UmlLabelDirection.None,
-        Vector lineDirection = default)
+        Vector lineDirection = default, Color? color = null)
     {
         var size = style.Measure(label, small: true);
         var arrowSpace = labelDirection == UmlLabelDirection.None ? 0 : 14;
         var pill = new Rect(at.X - (size.Width + arrowSpace) / 2 - 5, at.Y - size.Height / 2 - 2, size.Width + arrowSpace + 10, size.Height + 4);
         scene.Add(new ShapePrim { Shape = UmlShape.RoundedRectangle, Rect = pill, Radius = pill.Height / 2, Fill = UmlBrush.Background, Stroke = UmlBrush.None }, item);
-        scene.Add(style.Text(label, new Point(pill.X + 5, pill.Y + 2), small: true, brush: UmlBrush.MutedText), item);
+        var text = style.Text(label, new Point(pill.X + 5, pill.Y + 2), small: true, brush: UmlBrush.MutedText);
+        text.Color = color;
+        scene.Add(text, item);
         if (labelDirection != UmlLabelDirection.None)
         {
             var d = labelDirection == UmlLabelDirection.Backward ? -lineDirection : lineDirection;

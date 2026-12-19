@@ -130,6 +130,7 @@ and runs it, but the palette stays where it is.
 | `Command`, `CommandParameter` | Run when chosen. While `Command.CanExecute` is false the entry is dimmed and cannot run. |
 | `Execute` | `Action` run when chosen (before `Command`); the `(title, execute)` constructor sets it. |
 | `KeepOpen` | Runs the entry without closing the palette. |
+| `Remove` | `Action` that takes the entry away from where it comes from (a recent file, a history entry). Delete runs it for the selected entry and the entry leaves the list; Backspace always edits the search. |
 
 Category, keywords and description are searched too, but count less than the title. Every word of the query must match
 somewhere ("theme set" finds "Theme settings").
@@ -148,11 +149,13 @@ somewhere ("theme set" finds "Theme settings").
 | `SelectedMatch` | | The highlighted result. |
 | `RecentCommands` | | The commands run from this palette, most recent first. |
 | `Invoke(match)` | | Runs a result (default: the selected one). |
+| `RemoveSelected()` | | Runs the selected entry's `Remove` and takes it out of the list, as Delete does. |
 | `FocusSearchBox(selectAll)` | | Focuses the search box and selects its text (or puts the caret after it). |
 | `CommandInvoked` event | | A command was chosen, before it runs. |
 | `CloseRequested` event | | A command was chosen or Escape was pressed. |
 
-PageUp / PageDown move by a page; Up on the first entry wraps to the last one.
+PageUp / PageDown move by a page; Up on the first entry wraps to the last one. Delete takes the selected entry away
+when it has a `Remove` and the caret is at the end of the search; otherwise it deletes in the search box.
 
 ## Styling
 

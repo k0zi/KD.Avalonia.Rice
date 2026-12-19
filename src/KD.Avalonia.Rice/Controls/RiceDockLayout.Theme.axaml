@@ -147,6 +147,23 @@
     <Style Selector="^:document:empty /template/ Border#PART_TopTabsHost">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- Document tabs in a column on the left or the right (RiceDockLayout.DocumentTabPlacement). -->
+    <Style Selector="^:tabs-left /template/ Border#PART_TopTabsHost">
+      <Setter Property="DockPanel.Dock" Value="Left" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+    <Style Selector="^:tabs-right /template/ Border#PART_TopTabsHost">
+      <Setter Property="DockPanel.Dock" Value="Right" />
+      <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+    <Style Selector="^:tabs-left /template/ ScrollViewer#PART_TopScroll, ^:tabs-right /template/ ScrollViewer#PART_TopScroll">
+      <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+    <Style Selector="^:tabs-left /template/ StackPanel#PART_TopTabs, ^:tabs-right /template/ StackPanel#PART_TopTabs">
+      <Setter Property="Orientation" Value="Vertical" />
+      <Setter Property="Margin" Value="4" />
+    </Style>
     <Style Selector="^:floating">
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="BorderThickness" Value="0" />
@@ -235,6 +252,20 @@
     </Style>
     <Style Selector="^:document:selected">
       <Setter Property="Background" Value="{DynamicResource RiceSurfaceBrush}" />
+    </Style>
+    <!-- A column of document tabs: whole names one under the other, the selected one marked on its side. -->
+    <Style Selector="^:document:column">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="10,5,6,5" />
+      <Setter Property="MaxWidth" Value="Infinity" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Style Selector="^ /template/ Border#PART_Pipe">
+        <Setter Property="Width" Value="2" />
+        <Setter Property="Height" Value="NaN" />
+        <Setter Property="Margin" Value="0,5" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+      </Style>
     </Style>
     <Style Selector="^:closable:selected /template/ Button#PART_CloseButton, ^:closable:pointerover /template/ Button#PART_CloseButton">
       <Setter Property="IsVisible" Value="True" />

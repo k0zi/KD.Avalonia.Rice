@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Media;
 using KD.Avalonia.Rice.Controls.Markdowns;
 using KD.Avalonia.Rice.Controls.Uml;
 using KD.Avalonia.Rice.Demo;
@@ -122,6 +123,93 @@ public class MermaidTests
         Assert.Equal(("S1", "Group one", MermaidDirection.TopToBottom), (group.Id, group.Title, group.Direction));
         Assert.Equal(["A"], group.Nodes);
         Assert.Equal(["B"], Assert.Single(group.Subgraphs).Nodes);
+    }
+
+    [Fact]
+    public void Flowchart_styles_classes_and_link_styles_are_read()
+    {
+        var document = MermaidDocument.Parse("""
+            flowchart LR
+                A:::warn --> B --> C
+                C -.-> D
+                classDef default stroke:#333
+                classDef warn,hot fill:#ffcc00,stroke-width:3px
+                class B,C hot
+                style C fill:rgb(0, 128, 0),color:#fff,stroke-dasharray: 5 5
+                style S fill:#eee
+                linkStyle 1,2 stroke:#ff3333,stroke-width:4px,color:red;
+                linkStyle default stroke-dasharray:3
+                subgraph S
+                    D
+                end
+            """);
+        var chart = Assert.IsType<MermaidFlowchart>(document.Diagram);
+
+        Assert.Empty(document.Diagnostics);
+        var a = chart.Find("A")!;
+        Assert.Equal(["warn"], a.Classes);
+        Assert.Equal(Color.Parse("#ffcc00"), a.Style!.Fill);
+        Assert.Equal(Color.Parse("#333"), a.Style.Stroke);
+        Assert.Equal(3, a.Style.StrokeWidth);
+        var c = chart.Find("C")!;
+        Assert.Equal(Color.FromRgb(0, 128, 0), c.Style!.Fill);
+        Assert.Equal(Colors.White, c.Style.Color);
+        Assert.True(c.Style.Dashed);
+        Assert.Equal(Color.Parse("#333"), chart.Find("D")!.Style!.Stroke);
+        Assert.Equal(Color.Parse("#eee"), Assert.Single(chart.Subgraphs).Style!.Fill);
+
+        Assert.Null(chart.Edges[0].Style!.Stroke);
+        Assert.True(chart.Edges[0].Style!.Dashed);
+        Assert.Equal((Color.Parse("#ff3333"), 4.0, Colors.Red), (chart.Edges[1].Style!.Stroke, chart.Edges[1].Style!.StrokeWidth, chart.Edges[1].Style!.Color));
+        Assert.Equal(Color.Parse("#ff3333"), chart.Edges[2].Style!.Stroke);
+    }
+
+    [Fact]
+    public void Styling_mistakes_are_reported_and_css_alpha_is_read()
+    {
+        var document = MermaidDocument.Parse("""
+            flowchart TD
+                A --> B
+                class Z red
+                linkStyle 4 stroke:#f00
+                style A fill:#ff000080,stroke:nonsense
+            """);
+
+        Assert.Equal(2, document.Diagnostics.Count);
+        Assert.Contains(document.Diagnostics, d => d.Line == 3 && d.Message.Contains("Z"));
+        Assert.Contains(document.Diagnostics, d => d.Line == 4 && d.Message.Contains("linkStyle 4"));
+        var style = Assert.IsType<MermaidFlowchart>(document.Diagram).Find("A")!.Style!;
+        Assert.Equal(Color.FromArgb(0x80, 0xff, 0, 0), style.Fill);
+        Assert.Null(style.Stroke);
+    }
+
+    [Fact]
+    public void Styled_nodes_and_links_paint_their_own_colors()
+    {
+        var chart = (IUmlSceneSource)MermaidDocument.Parse("""
+            flowchart LR
+                A --> B
+                B --> C
+                style A fill:#ffcc00
+                style B fill:#202020,stroke:#00ff00
+                linkStyle 0 stroke:#ff0000,color:#0000ff
+            """).Diagram!;
+        var scene = chart.Build(Style);
+
+        ShapePrim Box(string id) => scene.Prims.OfType<ShapePrim>().Single(p => scene.Items[p.Item].Model is MermaidNode n && n.Id == id);
+        TextPrim Text(string id) => scene.Prims.OfType<TextPrim>().Single(p => scene.Items[p.Item].Model is MermaidNode n && n.Id == id);
+        Assert.Equal(Color.Parse("#ffcc00"), Box("A").FillColor);
+        Assert.Equal(Colors.Black, Text("A").Color);
+        Assert.Equal((Color.Parse("#202020"), Color.Parse("#00ff00")), (Box("B").FillColor, Box("B").StrokeColor));
+        Assert.Equal(Colors.White, Text("B").Color);
+        Assert.Null(Box("C").FillColor);
+        Assert.Null(Text("C").Color);
+
+        var first = scene.Items.FindIndex(i => i.Model is MermaidEdge { From: "A" });
+        Assert.Equal(Color.Parse("#ff0000"), scene.Prims.OfType<LinePrim>().Single(p => p.Item == first).Color);
+        Assert.All(scene.Prims.OfType<HeadPrim>().Where(p => p.Item == first), h => Assert.Equal(Color.Parse("#ff0000"), h.Color));
+        var second = scene.Items.FindIndex(i => i.Model is MermaidEdge { From: "B" });
+        Assert.Null(scene.Prims.OfType<LinePrim>().Single(p => p.Item == second).Color);
     }
 
     [Fact]

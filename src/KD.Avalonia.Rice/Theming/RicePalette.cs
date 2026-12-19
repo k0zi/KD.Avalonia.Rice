@@ -119,6 +119,25 @@ internal static class ColorMath
     }
 
     /// <summary>
+    /// The color drawn towards the text color until it can be read (AA: 4.5) on all of the backgrounds; unchanged when it
+    /// already can. Where the text color itself falls short (Solarized), on towards black or white.
+    /// </summary>
+    public static Color Readable(Color c, Color foreground, params ReadOnlySpan<Color> backgrounds)
+    {
+        var end = Luminance(foreground) < 0.5 ? Colors.Black : Colors.White;
+        for (var step = 0; step <= 40; step++)
+        {
+            var candidate = step <= 20 ? Blend(c, foreground, step * 0.05) : Blend(foreground, end, (step - 20) * 0.05);
+            var readable = true;
+            foreach (var background in backgrounds)
+                readable &= ContrastRatio(candidate, background) >= 4.5;
+            if (readable)
+                return candidate;
+        }
+        return end;
+    }
+
+    /// <summary>
     /// Soft version of a color for large areas: saturation capped and the color drawn towards the background,
     /// so it turns pastel on light backgrounds and muted on dark ones.
     /// </summary>

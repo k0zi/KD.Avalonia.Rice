@@ -118,6 +118,75 @@ public class DockLayoutViewTests
         Assert.DoesNotContain(ide.Documents[1], ide.DocumentGroup.HiddenTabs());
     }
 
+    // ---- Corners ----------------------------------------------------------------------------------------------------
+
+    [AvaloniaFact]
+    public void Side_tool_windows_go_down_the_whole_height_on_an_ultrawide_layout_and_back()
+    {
+        var ide = Open(documents: 2, width: 1400);
+        Assert.True(ide.GroupOf(ide.Output).Bounds.Width > ide.GroupOf(ide.Explorer).Bounds.Width); // declared: explorer first
+
+        ide.Layout.EdgeArrangement = DockEdgeArrangement.BottomFullWidth;
+        ide.Settle();
+        var layout = ide.Layout.Bounds;
+        Assert.True(ide.GroupOf(ide.Output).Bounds.Width > layout.Width - 20);       // the bottom across the whole width
+        Assert.True(ide.GroupOf(ide.Explorer).Bounds.Height < layout.Height - 100); // the side above it
+
+        ide.Layout.EdgeArrangement = DockEdgeArrangement.SidesFullHeight;
+        ide.Settle();
+        Assert.True(ide.GroupOf(ide.Explorer).Bounds.Height > layout.Height - 40);  // the side down the whole height
+        Assert.True(ide.GroupOf(ide.Output).Bounds.Width < layout.Width - 150);     // the bottom between the sides
+        Assert.InRange(ide.GroupOf(ide.Output).Bounds.Height, 140, 180);            // its size kept
+
+        // a saved layout keeps the arrangement it was saved with only until it is shown: the setting wins
+        var saved = ide.Layout.SaveLayout();
+        ide.Layout.EdgeArrangement = DockEdgeArrangement.BottomFullWidth;
+        Assert.True(ide.Layout.RestoreLayout(saved));
+        ide.Settle();
+        Assert.True(ide.GroupOf(ide.Output).Bounds.Width > layout.Width - 20);
+    }
+
+    // ---- Document tabs in a column ---------------------------------------------------------------------------------
+
+    [AvaloniaFact]
+    public void Document_tabs_stand_in_a_column_on_the_left_or_the_right_with_their_whole_names()
+    {
+        var ide = Open(documents: 20, width: 800, setUp: l => l.DocumentTabPlacement = DocumentTabPlacement.Left);
+        var group = ide.DocumentGroup;
+        var host = group.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_TopTabsHost");
+        var tabs = ide.Tabs(group).ToList();
+
+        Assert.Equal(Dock.Left, DockPanel.GetDock(host));
+        Assert.Equal(200, host.Bounds.Width, 0.5);
+        Assert.All(tabs, t => Assert.True(t.InColumn));
+        Assert.True(tabs[1].Bounds.Top >= tabs[0].Bounds.Bottom - 0.5); // one under the other
+        Assert.Equal(tabs[0].Bounds.Width, tabs[1].Bounds.Width, 0.5);   // as wide as the column
+        Assert.Empty(group.HiddenTabs());                                // the column scrolls: no hidden tabs list
+        Assert.False(group.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_TopHiddenTabs").IsVisible);
+
+        // the last one chosen scrolls into sight in the column
+        ide.Layout.ActivatePane(ide.Documents[^1]);
+        ide.Settle();
+        var scroll = group.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "PART_TopScroll");
+        Assert.True(scroll.Offset.Y > 0);
+
+        // on the right, then back on top in a row
+        ide.Layout.DocumentTabPlacement = DocumentTabPlacement.Right;
+        ide.Settle();
+        host = ide.DocumentGroup.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_TopTabsHost");
+        Assert.Equal(Dock.Right, DockPanel.GetDock(host));
+        Assert.True(host.Bounds.Left > ide.DocumentGroup.Bounds.Width / 2);
+        ide.Layout.DocumentTabPlacement = DocumentTabPlacement.Top;
+        ide.Settle();
+        tabs = ide.Tabs(ide.DocumentGroup).ToList();
+        Assert.All(tabs, t => Assert.False(t.InColumn));
+        Assert.Equal(tabs[0].Bounds.Top, tabs[1].Bounds.Top, 0.5); // side by side again
+        Assert.NotEmpty(ide.DocumentGroup.HiddenTabs());
+
+        // tool windows keep their tabs at their foot
+        Assert.All(ide.Tabs(ide.GroupOf(ide.Output)), t => Assert.False(t.InColumn));
+    }
+
     [AvaloniaFact]
     public void The_hidden_tabs_list_says_when_the_filter_leaves_none_and_up_and_down_move()
     {
@@ -225,6 +294,22 @@ public class DockLayoutViewTests
         Assert.Equal(AutomationLandmarkType.Region, peer.GetLandmarkType());
         Assert.Equal(string.Format(RiceStrings.DockStrip, RiceStrings.DockSideLeft), peer.GetName());
         Assert.Equal("Explorer", AutomationProperties.GetName(ide.StripButtons().Single()));
+    }
+
+    [AvaloniaFact]
+    public void A_pane_s_tip_shows_on_its_tab_and_its_strip_button_and_follows_a_change()
+    {
+        var ide = Open();
+        ToolTip.SetTip(ide.Output, "Output (Ctrl+Alt+O)");
+        ide.Settle();
+        Assert.Equal("Output (Ctrl+Alt+O)", ToolTip.GetTip(ide.Tabs(ide.GroupOf(ide.Output)).Single(t => t.Pane == ide.Output)));
+
+        ide.Explorer.IsCollapsed = true;
+        ide.Settle();
+        Assert.Equal("Explorer", ToolTip.GetTip(ide.StripButtons().Single())); // no tip: its name
+        ToolTip.SetTip(ide.Explorer, "Explorer (Ctrl+Shift+E)");
+        ide.Settle();
+        Assert.Equal("Explorer (Ctrl+Shift+E)", ToolTip.GetTip(ide.StripButtons().Single()));
     }
 
     // ---- Maximize -------------------------------------------------------------------------------------------------

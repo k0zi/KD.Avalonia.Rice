@@ -38,6 +38,7 @@ public partial class AiChatPage : UserControl
 
     private readonly ObservableCollection<RiceAiMessage> _messages = [];
     private readonly FakeAiBackend _backend = new();
+    private readonly Queue<(RiceAiMessage Message, RiceAiPrompt Prompt)> _queued = new();
     private CancellationTokenSource? _answering;
     private double _usedTokens;
 
@@ -74,6 +75,14 @@ public partial class AiChatPage : UserControl
             "Show me what an error looks like",
         ];
 
+        // Prompts typed while an answer is written wait their turn under it, marked "Queued".
+        Chat.AllowSubmitWhileBusy = true;
+        Chat.MessageActions =
+        [
+            new RiceAiMessageAction("Back to here: the conversation goes back to before this message", MaterialIconKind.Undo,
+                new DemoCommand(m => !Chat.IsBusy && !m.IsQueued, BackToHere)) { Role = RiceAiRole.User },
+        ];
+
         Chat.PromptSubmitted += (_, e) => _ = OnPromptAsync(e.Prompt);
         Chat.StopRequested += (_, _) => _answering?.Cancel();
         Chat.RegenerateRequested += (_, e) => _ = RegenerateAsync(e.Message);
@@ -83,11 +92,25 @@ public partial class AiChatPage : UserControl
             if (e.Message.Feedback != RiceAiFeedback.None)
                 RiceToast.ShowInfo("Thanks for the feedback!", owner: TopLevel.GetTopLevel(this) as Window);
         };
+        Chat.AttachmentClicked += (_, e) =>
+            RiceToast.ShowInfo($"Clicked {e.Attachment.Name}" + (e.Message is null ? " in the prompt box" : ""),
+                owner: TopLevel.GetTopLevel(this) as Window);
         NewChatButton.Click += (_, _) => Clear();
     }
 
     private async Task OnPromptAsync(RiceAiPrompt prompt)
     {
+        Chat.InlineSuggestion = null;
+        // Enter and Ctrl+Enter both queue here: a simulated answer cannot be steered.
+        if (prompt.WhileBusy && prompt.SlashCommand is null)
+        {
+            var queued = RiceAiMessage.FromPrompt(prompt);
+            queued.IsQueued = true;
+            _messages.Add(queued);
+            _queued.Enqueue((queued, prompt));
+            return;
+        }
+
         switch (prompt.SlashCommand?.Name)
         {
             case "clear":
@@ -136,10 +159,12 @@ public partial class AiChatPage : UserControl
         _messages.Insert(index, answer);
         _answering = new CancellationTokenSource();
         Chat.IsBusy = true;
+        var started = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             var usage = await _backend.AnswerAsync(prompt, answer, _answering.Token);
             answer.Complete(usage);
+            answer.CollapseSteps(started.Elapsed);               // the work before the final text in one line
             _usedTokens += usage.InputTokens + usage.OutputTokens;
             Chat.ContextUsage = Math.Min(1, _usedTokens / ContextWindow);
             Chat.ContextUsageText = $"{_usedTokens / 1000:0.#}k / {ContextWindow / 1000:0}k tokens";
@@ -158,6 +183,36 @@ public partial class AiChatPage : UserControl
             _answering.Dispose();
             _answering = null;
         }
+
+        // The next queued prompt is answered right under its message; with none left, a follow-up is offered (Tab takes it).
+        if (_queued.TryDequeue(out var next) && _messages.Contains(next.Message))
+        {
+            next.Message.IsQueued = false;
+            await AnswerAsync(next.Prompt, _messages.IndexOf(next.Message) + 1);
+        }
+        else if (answer.Status == RiceAiMessageStatus.Complete)
+        {
+            Chat.InlineSuggestion = "Explain that in simpler words";
+        }
+    }
+
+    // The message and everything after it go; its text comes back into the prompt box to send again or change.
+    private void BackToHere(RiceAiMessage message)
+    {
+        var index = _messages.IndexOf(message);
+        while (index >= 0 && _messages.Count > index)
+            _messages.RemoveAt(_messages.Count - 1);
+        Chat.Text = message.Text;
+        Chat.FocusInput();
+    }
+
+    private sealed class DemoCommand(Func<RiceAiMessage, bool> canRun, Action<RiceAiMessage> run) : System.Windows.Input.ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+
+        public bool CanExecute(object? parameter) => parameter is RiceAiMessage message && canRun(message);
+
+        public void Execute(object? parameter) => run((RiceAiMessage)parameter!);
     }
 
     private async Task RegenerateAsync(RiceAiMessage answer)
@@ -197,6 +252,8 @@ public partial class AiChatPage : UserControl
 
     private void Clear()
     {
+        _queued.Clear();
+        Chat.InlineSuggestion = null;
         _answering?.Cancel();
         _messages.Clear();
         _usedTokens = 0;

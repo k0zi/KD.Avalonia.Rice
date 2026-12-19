@@ -58,6 +58,7 @@ public class RiceDockGroupView : TemplatedControl
     private Button? _topHiddenButton;
     private Button? _bottomHiddenButton;
     private bool _bringIntoViewPending;
+    private Border? _topTabsHost;
     private Control? _titleBar;
     private Decorator? _actionsHost;
     private Decorator? _emptyHost;
@@ -121,6 +122,7 @@ public class RiceDockGroupView : TemplatedControl
         base.OnApplyTemplate(e);
         _paneHost = e.NameScope.Find<Panel>("PART_PaneHost");
         _topTabs = e.NameScope.Find<Panel>("PART_TopTabs");
+        _topTabsHost = e.NameScope.Find<Border>("PART_TopTabsHost");
         _bottomTabs = e.NameScope.Find<Panel>("PART_BottomTabs");
         _topScroll = e.NameScope.Find<ScrollViewer>("PART_TopScroll");
         _bottomScroll = e.NameScope.Find<ScrollViewer>("PART_BottomScroll");
@@ -174,10 +176,11 @@ public class RiceDockGroupView : TemplatedControl
         }
     }
 
-    // The wheel scrolls a row of tabs sideways, as there is nothing to scroll up and down.
+    // The wheel scrolls a row of tabs sideways, as there is nothing to scroll up and down (a column scrolls as usual).
     private static void OnStripWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (sender is not ScrollViewer scroll || e.Delta.Y == 0 || scroll.Extent.Width <= scroll.Viewport.Width)
+        if (sender is not ScrollViewer scroll || e.Delta.Y == 0 || scroll.Extent.Width <= scroll.Viewport.Width
+            || scroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled)
             return;
         var most = scroll.Extent.Width - scroll.Viewport.Width;
         scroll.Offset = scroll.Offset.WithX(Math.Clamp(scroll.Offset.X - (e.Delta.Y * WheelStep), 0, most));
@@ -216,6 +219,11 @@ public class RiceDockGroupView : TemplatedControl
             }
         }
 
+        var placement = Node.IsDocument ? Layout.DocumentTabPlacement : DocumentTabPlacement.Top;
+        PseudoClasses.Set(":tabs-left", placement == DocumentTabPlacement.Left);
+        PseudoClasses.Set(":tabs-right", placement == DocumentTabPlacement.Right);
+        if (Node.IsDocument && _topTabsHost is { } column)
+            column.Width = placement == DocumentTabPlacement.Top ? double.NaN : Layout.DocumentTabColumnWidth;
         var strip = Node.IsDocument ? _topTabs : _bottomTabs;
         var showTabs = Node.IsDocument || Node.Panes.Count > 1
                        || (Layout.AlwaysShowToolTabs && Mode != ViewMode.Flyout && Node.Panes.Count > 0);
@@ -224,7 +232,7 @@ public class RiceDockGroupView : TemplatedControl
         if (strip is not null && showTabs)
         {
             foreach (var pane in Node.Panes)
-                strip.Children.Add(new RiceDockTab(this, pane, Node.IsDocument, pane == selected));
+                strip.Children.Add(new RiceDockTab(this, pane, Node.IsDocument, pane == selected) { InColumn = IsTabColumn });
         }
         PseudoClasses.Set(":has-tabs", !Node.IsDocument && showTabs);
         PseudoClasses.Set(":empty", Node.Panes.Count == 0);
@@ -260,13 +268,16 @@ public class RiceDockGroupView : TemplatedControl
 
     private ScrollViewer? TabScroll => Node.IsDocument ? _topScroll : _bottomScroll;
 
+    /// <summary>Whether the tabs stand in a column (documents with tabs on the left or the right), not in a row.</summary>
+    internal bool IsTabColumn => Node.IsDocument && Layout.DocumentTabPlacement != DocumentTabPlacement.Top;
+
     private Button? HiddenTabsButton => Node.IsDocument ? _topHiddenButton : _bottomHiddenButton;
 
     /// <summary>The panes whose tabs are not wholly in sight in a row of tabs short of room, in their order.</summary>
     internal IReadOnlyList<RiceDockPane> HiddenTabs()
     {
-        if (TabStrip is not { } strip || TabScroll is not { } scroll || scroll.Viewport.Width <= 0)
-            return [];
+        if (TabStrip is not { } strip || TabScroll is not { } scroll || scroll.Viewport.Width <= 0 || IsTabColumn)
+            return []; // a column scrolls up and down: no tab is ever cut off sideways
         var hidden = new List<RiceDockPane>();
         foreach (var tab in strip.Children.OfType<RiceDockTab>())
         {
@@ -647,6 +658,8 @@ public class RiceDockGroupView : TemplatedControl
     {
         if (TabStrip is not { } strip || strip.TranslatePoint(default, this) is not { } origin)
             return false;
+        if (IsTabColumn)
+            return position.X >= origin.X - 12 && position.X <= origin.X + strip.Bounds.Width + 12;
         return position.Y >= origin.Y - 12 && position.Y <= origin.Y + strip.Bounds.Height + 12;
     }
 
@@ -655,9 +668,12 @@ public class RiceDockGroupView : TemplatedControl
     {
         if (TabStrip is not { } strip || _pressedTab?.Pane is not { } pane)
             return;
-        var x = e.GetPosition(strip).X;
+        var at = e.GetPosition(strip);
+        var column = IsTabColumn;
+        var x = column ? at.Y : at.X;
         var tabs = strip.Children.OfType<RiceDockTab>().ToList();
-        var target = tabs.FirstOrDefault(t => x >= t.Bounds.Left && x < t.Bounds.Right) ?? (x < 0 ? tabs.FirstOrDefault() : tabs.LastOrDefault());
+        var target = tabs.FirstOrDefault(t => column ? x >= t.Bounds.Top && x < t.Bounds.Bottom : x >= t.Bounds.Left && x < t.Bounds.Right)
+                     ?? (x < 0 ? tabs.FirstOrDefault() : tabs.LastOrDefault());
         if (target is null || target.Pane == pane)
             return;
         var to = Node.Panes.IndexOf(target.Pane);

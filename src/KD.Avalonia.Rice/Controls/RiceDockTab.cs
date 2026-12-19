@@ -13,7 +13,8 @@ namespace KD.Avalonia.Rice.Controls;
 /// button), at the bottom for tool windows. A screen reader meets it as a tab item, named by its header and selected
 /// while its pane shows. Only the selected tab of a row is a Tab stop; on it Left / Right (Up / Down), Home and End
 /// choose another tab, Enter and Space choose this one, Delete and Ctrl+F4 close it when it can be closed.
-/// Pseudo classes: <c>:selected</c>, <c>:document</c>, <c>:closable</c>, <c>:busy</c>.
+/// Pseudo classes: <c>:selected</c>, <c>:document</c>, <c>:closable</c>, <c>:busy</c>, <c>:column</c> (one of a column of
+/// document tabs, <see cref="RiceDockLayout.DocumentTabPlacement"/>).
 /// </summary>
 public class RiceDockTab : TemplatedControl
 {
@@ -42,6 +43,13 @@ public class RiceDockTab : TemplatedControl
     }
 
     public RiceDockPane Pane { get; }
+
+    /// <summary>The tab stands in a column of document tabs (on the left or the right), not in a row.</summary>
+    internal bool InColumn
+    {
+        get => PseudoClasses.Contains(":column");
+        init => PseudoClasses.Set(":column", value);
+    }
 
     /// <summary>The tab of the pane its group shows.</summary>
     public bool IsSelected { get; }

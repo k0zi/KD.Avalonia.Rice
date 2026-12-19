@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Media;
 
 namespace KD.Avalonia.Rice.Controls.Charts;
 
@@ -60,7 +61,14 @@ internal static class XYLayouts
 
     // ---- heatmap ----
 
-    public static ChartScene Heatmap(ChartLayoutContext ctx, HeatmapData? data, bool showValues)
+    /// <param name="ctx">Size, style and state of the chart.</param>
+    /// <param name="data">The cells.</param>
+    /// <param name="showValues">Writes the values into the cells.</param>
+    /// <param name="minimum">Value of the faintest color; NaN: the least of the data.</param>
+    /// <param name="maximum">Value of the strongest color; NaN: the greatest of the data.</param>
+    /// <param name="color">A color of its own for a cell, null: by its value.</param>
+    public static ChartScene Heatmap(ChartLayoutContext ctx, HeatmapData? data, bool showValues,
+        double minimum = double.NaN, double maximum = double.NaN, Func<HeatmapCell, Color?>? color = null)
     {
         var scene = new ChartScene();
         var style = ctx.Style;
@@ -73,12 +81,15 @@ internal static class XYLayouts
 
         var area = ChartFrame.Begin(ctx, scene, []);
         var values = data.Rows.SelectMany(r => r.Values).Where(double.IsFinite).DefaultIfEmpty(0).ToList();
-        double min = values.Min(), max = values.Max();
+        var min = double.IsFinite(minimum) ? minimum : values.Min();
+        var max = double.IsFinite(maximum) ? maximum : values.Max();
         var line = style.SmallLine;
 
         // Color scale under the grid.
-        var scaleHeight = ctx.ShowLegend ? line + 14 : 0;
-        if (ctx.ShowLegend)
+        // Not with colors of the application: they do not go from little to much.
+        var showScale = ctx.ShowLegend && color is null;
+        var scaleHeight = showScale ? line + 14 : 0;
+        if (showScale)
         {
             const int steps = 12;
             var width = Math.Min(area.Width * 0.5, 240);
@@ -130,21 +141,23 @@ internal static class XYLayouts
                     scene.Add(new RectPrim { Rect = cell, Radius = radius, Fill = ChartBrush.Track });
                     continue;
                 }
-                var t = max > min ? (value - min) / (max - min) : 1;
+                var t = max > min ? Math.Clamp((value - min) / (max - min), 0, 1) : 1;
                 var model = new HeatmapCell(row, c, Column(c), value);
+                var own = color?.Invoke(model);
+                var paint = new ChartPaint(ChartBrush.HeatHigh, own);
                 var item = scene.AddItem(new ChartHitItem(model, $"{Column(c)}: {style.Format(value)}")
                 {
-                    TooltipTitle = row.Label, Paint = ChartBrush.HeatHigh, Bounds = cell, CornerRadius = radius,
+                    TooltipTitle = row.Label, Paint = paint, Bounds = cell, CornerRadius = radius,
                 });
                 scene.Add(new RectPrim { Rect = cell, Radius = radius, Fill = ChartBrush.HeatLow }, item);
-                scene.Add(new RectPrim { Rect = cell, Radius = radius, Fill = ChartBrush.HeatHigh, Opacity = (0.04 + 0.96 * t) * p }, item);
+                scene.Add(new RectPrim { Rect = cell, Radius = radius, Fill = paint, Opacity = (own is null ? 0.04 + 0.96 * t : 1) * p }, item);
                 if (showValues && p >= 1)
                 {
                     var text = style.Format(value);
                     var textSize = style.Measure(text, small: true);
                     if (textSize.Width + 4 <= cell.Width && textSize.Height <= cell.Height)
                         scene.Add(style.CenteredText(text, cell.Center, small: true,
-                            on: t > 0.55 ? ChartBrush.HeatHigh : ChartBrush.HeatLow), item);
+                            on: own is not null || t > 0.55 ? paint : ChartBrush.HeatLow), item);
                 }
             }
         }

@@ -109,8 +109,9 @@ internal sealed class SchedulerTimeGrid : Panel
                 context.FillRectangle(today, new Rect(x, 0, columnWidth, size.Height));
             if (offHours is not null)
             {
-                if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                    context.FillRectangle(offHours, new Rect(x, 0, columnWidth, size.Height));
+                var kind = _owner.KindOf(day);
+                if (kind != SchedulerDayKind.Normal)
+                    context.FillRectangle(kind == SchedulerDayKind.Holiday ? Brush("RiceSchedulerHolidayBrush") ?? offHours : offHours, new Rect(x, 0, columnWidth, size.Height));
                 else
                 {
                     context.FillRectangle(offHours, new Rect(x, 0, columnWidth, _owner.WorkdayStartHour * HourHeight));
@@ -136,6 +137,8 @@ internal sealed class SchedulerTimeGrid : Panel
             context.DrawLine(halfPen, new Point(GutterWidth, half), new Point(size.Width, half));
         }
 
+        DrawSelection(context, columnWidth, typeface);
+
         // The current time: a line over today's column with a dot at its start.
         var todayIndex = _days.ToList().IndexOf(DateTime.Today);
         if (todayIndex >= 0 && Brush("RiceSchedulerNowBrush") is { } now)
@@ -145,6 +148,25 @@ internal sealed class SchedulerTimeGrid : Panel
             context.DrawLine(new Pen(now, 2), new Point(x, y), new Point(x + columnWidth, y));
             context.DrawEllipse(now, null, new Point(x, y), 5, 5);
         }
+    }
+
+    // The selected time span, with its times while there is room for them.
+    private void DrawSelection(DrawingContext context, double columnWidth, Typeface typeface)
+    {
+        if (_owner.ShownRange is not { IsAllDay: false } range)
+            return;
+        var day = _days.ToList().IndexOf(range.Start.Date);
+        if (day < 0)
+            return;
+        var top = (range.Start - range.Start.Date).TotalHours * HourHeight;
+        var bottom = (range.End - range.Start.Date).TotalHours * HourHeight;
+        var rect = new Rect(GutterWidth + day * columnWidth + 1.5, top + 0.5, Math.Max(1, columnWidth - 3), Math.Max(1, bottom - top - 1));
+        context.DrawRectangle(Brush("RiceSchedulerSelectionBrush"), new Pen(Brush("RiceAccentBrush")), new RoundedRect(rect, 4));
+        var culture = CultureInfo.CurrentCulture;
+        var label = new FormattedText($"{range.Start.ToString("t", culture)} – {range.End.ToString("t", culture)}", culture,
+            FlowDirection.LeftToRight, typeface, 11, _owner.Foreground);
+        if (label.Height + 2 <= rect.Height && label.Width + 8 <= rect.Width)
+            context.DrawText(label, rect.TopLeft + new Vector(6, 1));
     }
 
     private static string HourLabel(int hour) =>

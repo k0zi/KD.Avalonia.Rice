@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls;assembly=KD.Avalonia.Rice"
+             xmlns:org="clr-namespace:KD.Avalonia.Rice.Controls.OrgCharts;assembly=KD.Avalonia.Rice"
+             xmlns:demo="clr-namespace:KD.Avalonia.Rice.Demo"
+             x:Class="KD.Avalonia.Rice.Demo.OrgChartPage">
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,16">
+      <TextBlock FontSize="24" FontWeight="SemiBold" Text="Organization chart" />
+      <TextBlock TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
+                 Foreground="{DynamicResource RiceForegroundMutedBrush}"
+                 Text="RiceOrgChart: a tree of cards. Drag a card onto another to move it with everything below it, drag the background or scroll to look around, Ctrl + wheel zooms. Arrow keys move between the cards, Space opens and closes one." />
+      <WrapPanel ItemSpacing="12" LineSpacing="8">
+        <rice:RiceSegmentedControl Name="OrientationSwitch" SelectedIndex="0">
+          <rice:RiceSegmentedItem Content="Top down" />
+          <rice:RiceSegmentedItem Content="Left to right" />
+        </rice:RiceSegmentedControl>
+        <CheckBox Name="StackedBox" Content="Stack the last level" IsChecked="True" />
+        <Button Name="ExpandButton" Content="Expand all" />
+        <Button Name="CollapseButton" Content="Two levels" />
+        <TextBlock Name="ChangeInfo" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+      </WrapPanel>
+    </StackPanel>
+    <org:RiceOrgChart Name="Chart" x:DataType="demo:OrgPerson" CanMoveNodes="True" NodeWidth="172" NodeHeight="58"
+                      ChildrenBinding="{Binding Reports}" IsExpandedBinding="{Binding IsExpanded}">
+      <org:RiceOrgChart.NodeTemplate>
+        <DataTemplate x:DataType="demo:OrgPerson">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource RiceAccentBrush}">
+              <TextBlock Text="{Binding Initials}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Foreground="{DynamicResource RiceAccentForegroundBrush}" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource RiceForegroundMutedBrush}" />
+            </StackPanel>
+          </Grid>
+        </DataTemplate>
+      </org:RiceOrgChart.NodeTemplate>
+    </org:RiceOrgChart>
+  </DockPanel>
+</UserControl>

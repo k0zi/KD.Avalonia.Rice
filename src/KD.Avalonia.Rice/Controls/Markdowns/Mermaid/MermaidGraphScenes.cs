@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Media;
 using KD.Avalonia.Rice.Controls.Uml;
+using KD.Avalonia.Rice.Theming;
 
 namespace KD.Avalonia.Rice.Controls.Markdowns;
 
@@ -249,8 +251,16 @@ internal sealed class FlowchartSceneBuilder(MermaidFlowchart chart, UmlStyle sty
         foreach (var (subgraph, box) in subgraphBoxes.OrderBy(p => Depth(p.Value)))
         {
             var item = scene.AddItem(new UmlHitItem(subgraph, box.Bounds) { IsContainer = true, HeaderHeight = titleHeight + 12, CornerRadius = 10 });
-            scene.Add(new ShapePrim { Shape = UmlShape.RoundedRectangle, Rect = box.Bounds, Radius = 10, Fill = UmlBrush.Container, Stroke = UmlBrush.Border }, item);
-            scene.Add(style.Text(subgraph.Title, new Point(box.Bounds.X + 12, box.Bounds.Y + 8), bold: true, small: true, brush: UmlBrush.MutedText), item);
+            var look = subgraph.Style;
+            scene.Add(new ShapePrim
+            {
+                Shape = UmlShape.RoundedRectangle, Rect = box.Bounds, Radius = 10, Fill = UmlBrush.Container, Stroke = UmlBrush.Border,
+                FillColor = look?.Fill, StrokeColor = look?.Stroke, Thickness = look?.StrokeWidth ?? 1,
+                StrokeStyle = look?.Dashed == true ? UmlStroke.Dashed : UmlStroke.Solid,
+            }, item);
+            var title = style.Text(subgraph.Title, new Point(box.Bounds.X + 12, box.Bounds.Y + 8), bold: true, small: true, brush: UmlBrush.MutedText);
+            title.Color = TextOn(look);
+            scene.Add(title, item);
         }
         foreach (var link in links)
             PaintEdge(scene, link);
@@ -324,14 +334,27 @@ internal sealed class FlowchartSceneBuilder(MermaidFlowchart chart, UmlStyle sty
             Extra = extra,
             Fill = UmlBrush.Header,
             Stroke = UmlBrush.Accent,
-            Thickness = 1.25,
+            FillColor = node.Style?.Fill,
+            StrokeColor = node.Style?.Stroke,
+            Thickness = node.Style?.StrokeWidth ?? 1.25,
+            StrokeStyle = node.Style?.Dashed == true ? UmlStroke.Dashed : UmlStroke.Solid,
             Shadow = true,
         }, item);
         var text = style.Measure(node.Text);
         var top = r.Center.Y - text.Height / 2 + (node.Shape == MermaidNodeShape.Cylinder ? 6 : 0);
         var centerX = r.Center.X + (node.Shape == MermaidNodeShape.Asymmetric ? 6 : 0);
-        scene.Add(style.CenteredText(node.Text, centerX, top), item);
+        var label = style.CenteredText(node.Text, centerX, top);
+        label.Color = TextOn(node.Style);
+        scene.Add(label, item);
     }
+
+    /// <summary>The style's text color; on a fill of its own without one, black or white, whichever reads better.</summary>
+    private static Color? TextOn(MermaidStyle? look) => look switch
+    {
+        { Color: { } color } => color,
+        { Fill: { } fill } => ColorMath.ContrastRatio(fill, Colors.Black) >= ColorMath.ContrastRatio(fill, Colors.White) ? Colors.Black : Colors.White,
+        _ => null,
+    };
 
     private static UmlArrowHead Head(MermaidEdgeEnd end) => end switch
     {
@@ -360,11 +383,13 @@ internal sealed class FlowchartSceneBuilder(MermaidFlowchart chart, UmlStyle sty
         {
             Points = points,
             Curve = points.Count > 2 ? UmlCurve.Smooth : UmlCurve.Polyline,
-            Stroke = edge.Line == MermaidLineStyle.Dotted ? UmlStroke.Dashed : UmlStroke.Solid,
-            Thickness = edge.Line == MermaidLineStyle.Thick ? 2.75 : 1.4,
+            Stroke = edge.Line == MermaidLineStyle.Dotted || edge.Style?.Dashed == true ? UmlStroke.Dashed : UmlStroke.Solid,
+            Thickness = edge.Style?.StrokeWidth ?? (edge.Line == MermaidLineStyle.Thick ? 2.75 : 1.4),
             FromHead = Head(edge.FromEnd),
             ToHead = Head(edge.ToEnd),
             Label = edge.Text,
+            Color = edge.Style?.Stroke,
+            LabelColor = edge.Style?.Color,
         }, item);
     }
 
@@ -377,9 +402,13 @@ internal sealed class FlowchartSceneBuilder(MermaidFlowchart chart, UmlStyle sty
         var end = new Point(rect.Right, rect.Y + Math.Min(16, rect.Height / 3));
         var points = new List<Point> { start, start + new Vector(4, -36), end + new Vector(36, -4), end };
         var item = scene.AddItem(new UmlHitItem(edge, default) { Path = points, Curve = UmlCurve.Bezier });
-        var bounds = _edges.Paint(scene, new UmlEdgePainter.Edge { Points = points, Curve = UmlCurve.Bezier, ToHead = Head(edge.ToEnd), Thickness = 1.4 }, item);
+        var bounds = _edges.Paint(scene, new UmlEdgePainter.Edge
+        {
+            Points = points, Curve = UmlCurve.Bezier, ToHead = Head(edge.ToEnd), Thickness = edge.Style?.StrokeWidth ?? 1.4,
+            Stroke = edge.Style?.Dashed == true ? UmlStroke.Dashed : UmlStroke.Solid, Color = edge.Style?.Stroke,
+        }, item);
         if (edge.Text is { Length: > 0 } label)
-            bounds = bounds.Union(_edges.PaintLabel(scene, label, new Point(rect.Right + 28, rect.Y - 24), item));
+            bounds = bounds.Union(_edges.PaintLabel(scene, label, new Point(rect.Right + 28, rect.Y - 24), item, color: edge.Style?.Color));
         scene.Items[item].Bounds = bounds;
     }
 }

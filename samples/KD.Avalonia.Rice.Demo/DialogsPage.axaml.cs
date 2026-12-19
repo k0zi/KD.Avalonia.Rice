@@ -27,6 +27,9 @@ public partial class DialogsPage : UserControl
 
         CustomButtonsButton.Click += async (_, _) => await ShowCustomButtons();
         CustomViewButton.Click += async (_, _) => await ShowCustomView();
+        OverlayButton.Click += async (_, _) => ShowResult(await ShowOverlay());
+        OverlayStackButton.Click += async (_, _) => ShowResult(await ShowOverlay(
+            new DialogButton("Details…") { ClosesDialog = false, Command = new RelayCommand(() => _ = ShowDetails()) }));
         SplashButton.Click += async (_, _) => await ShowSplash(async _ => await Task.Delay(2000));
         SplashIndeterminateButton.Click += async (_, _) => await ShowSplash(async splash =>
         {
@@ -60,6 +63,25 @@ public partial class DialogsPage : UserControl
             splash.Close();
         }
     }
+
+    private Task<object?> ShowOverlay(params DialogButton[] more) => RiceDialog.ShowAsync(new DialogOptions
+    {
+        Title = "Delete files",
+        Message = "Delete the selected files? They are moved to the trash.",
+        Icon = DialogIcon.Question,
+        Presentation = DialogPresentation.Overlay,
+        Buttons = [.. more, .. DialogButtons.YesNo.ToButtons()],
+    }, TopLevel.GetTopLevel(this));
+
+    private Task<object?> ShowDetails() => RiceDialog.ShowAsync(new DialogOptions
+    {
+        Title = "Details",
+        Message = "report.md, notes.txt and 3 pictures, 4.2 MB together. A click beside this dialog closes it.",
+        Icon = DialogIcon.Information,
+        Presentation = DialogPresentation.Overlay,
+        CloseOnOverlayClick = true,
+        Buttons = DialogButtons.Ok.ToButtons(),
+    }, TopLevel.GetTopLevel(this));
 
     private Window? Owner => TopLevel.GetTopLevel(this) as Window;
 

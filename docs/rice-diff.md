@@ -3,6 +3,8 @@
 Shows the difference of two texts like the diff of a code review: the removed lines in red, the added ones in green,
 and inside a changed line the changed words in a stronger shade. Long unchanged runs are folded to a few lines of
 context, a strip on the right shows where the changes are in the whole text, and F7 / Shift+F7 jump between them.
+Like the diff of an IDE, the halves can be resized, words show tool tips and Ctrl+click goes to their declaration,
+and the new side can be edited.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/diff-dark.png" />
@@ -48,6 +50,43 @@ gives the marked range and `ClearLineSelection()` unmarks it; a new text unmarks
 diff.LineClicked += (_, e) => draft.Text += $"Review: {path}:{e.Lines}\n```\n{e.Text}\n```\n";
 ```
 
+## Like an editor: width, line spacing, zoom
+
+- Side by side, drag the line between the halves to give one side more room (`SplitRatio`, 0.15–0.85, two-way
+  bindable, so it can be saved); a double click on the line centers it again. The titles follow it.
+- `CodeFontFamily`, `CodeFontSize` and `LineSpacing` (a multiple of the font's line height, 1–3) take the editor's
+  settings. With `AllowZoom="True"` Ctrl+mouse wheel and Ctrl+plus / minus change the size, Ctrl+0 brings back the one
+  before zooming (`ZoomIn()`, `ZoomOut()`, `ResetZoom()`).
+
+## Hover and Go to Declaration
+
+`TextHovered` comes when the pointer rests on the text of a side for `ToolTip.ShowDelay` (set it on the view to change
+it). It gives the place (`Side`, `Line`, `Column`, `Position`), the line and the identifier under the pointer (`Word`,
+`WordRange`). Set `ToolTip` to show a tool tip there, or `ToolTipSource` when the answer comes later, e.g. from a
+language server; its `CancellationToken` is canceled when the pointer leaves the word, and then nothing is shown.
+
+With `AllowNavigation="True"` a word under the pointer becomes a link while Ctrl is held (underlined, hand cursor), and
+Ctrl+click raises `NavigationRequested` with the same data: open the declaration there. `HitTest(point)` gives the place
+in the text at any point of the view.
+
+```csharp
+diff.TextHovered += (_, e) => e.ToolTipSource = server.HoverAsync(file(e.Side), e.Line, e.Column, e.CancellationToken);
+diff.NavigationRequested += (_, e) => GoToDeclaration(file(e.Side), e.Line, e.Column);
+```
+
+## Editing the new text
+
+With `IsNewTextEditable="True"` the new side is the working copy:
+
+- Double click a line of the new text (or call `EditLine(line)`) to edit it in place: Enter keeps the edit,
+  Shift+Enter breaks the line, Escape cancels; clicking elsewhere or scrolling keeps it. `CommitEdit()` and
+  `CancelEdit()` close it from code; `EditedLine` is the line open.
+- The first line of every change has a » button (side by side, at the end of the old line; inline ↶ at the right):
+  it puts the old lines back in place of the new ones. `RevertChange(index)` does the same from code.
+
+Both set `NewText` (with `SetCurrentValue`, so a `Mode=TwoWay` binding gets it) and raise `NewTextEdited` with the
+lines replaced and the whole text, to save it. The diff is computed again, and the folds close.
+
 ## Properties
 
 | Member | Default | Description |
@@ -62,6 +101,12 @@ diff.LineClicked += (_, e) => draft.Text += $"Review: {path}:{e.Lines}\n```\n{e.
 | `WrapLines` | `true` | Wraps long lines; `false` cuts them at the edge. |
 | `AllowLineClick` | `false` | Line numbers are clickable: `LineClicked`, Shift+click for a range. |
 | `CodeFontFamily` / `CodeFontSize` | monospace / `13` | Font of the lines. |
+| `LineSpacing` | `1` | Line height, times the font's (1–3). |
+| `SplitRatio` | `0.5` | Side by side: the old side's share of the width (0.15–0.85); dragging the line between them sets it. Two-way. |
+| `AllowZoom` | `false` | Ctrl+wheel, Ctrl+plus / minus / 0 change `CodeFontSize`. |
+| `AllowNavigation` | `false` | Ctrl makes words links; Ctrl+click raises `NavigationRequested`. |
+| `IsNewTextEditable` | `false` | The new text is edited in place (double click a line) and changes are reverted with their » button; `NewTextEdited`. |
+| `TextHovered` | | Event: the pointer rested on a word; set `ToolTip` or `ToolTipSource` for a tool tip. |
 | `Statistics` | | Read only: "+12 −3", the added and removed lines (also in the header). |
 | `Document` | | Read only: the computed `DiffDocument` (blocks, lines, counts). |
 | `ToUnifiedDiff()` | | The difference in the unified format of `diff -u` / `git diff`, e.g. to copy or save as a patch. |
@@ -77,4 +122,6 @@ Brushes: `RiceDiffAddedBrush` / `RiceDiffRemovedBrush` (lines), `RiceDiffAddedWo
 (changed words), `RiceDiffAddedMarkBrush` / `RiceDiffRemovedMarkBrush` (signs, header icons and the overview strip),
 `RiceDiffEmptyBrush` (the empty side, folds), and the `RiceCode…Brush` syntax colors. Pseudo classes of the view:
 `:inline`, `:identical`. The numbers of the clicked lines are marked with `RiceSelectedRowBrush`. Texts: `RiceStrings.DiffOriginal`, `DiffModified`, `DiffPreviousChange`, `DiffNextChange`,
-`DiffIdentical`, `DiffHiddenLines`.
+`DiffIdentical`, `DiffHiddenLines`, `DiffRevertChange`. A Ctrl link is underlined in `RiceAccentBrush`, the » buttons
+are in it too. The line editor is a `TextBox` with the `rice-diff-editor` class, in the `PART_EditorLayer` canvas over
+the rows.

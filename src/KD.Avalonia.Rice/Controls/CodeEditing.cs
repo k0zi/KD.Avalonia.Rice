@@ -14,7 +14,7 @@ internal static class CodeEditing
     /// <summary>The line comment of a language (as <see cref="CodeHighlighter"/> names it), null when it has none.</summary>
     public static string? LineCommentPrefix(string? language) => CodeHighlighter.LanguageName(language) switch
     {
-        "csharp" or "javascript" => "//",
+        "csharp" or "javascript" or "il" => "//",
         "python" or "bash" or "yaml" => "#",
         "sql" => "--",
         "plantuml" => "'",

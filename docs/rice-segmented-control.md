@@ -28,6 +28,14 @@ It is a `ListBox` underneath: bind `SelectedItem` / `SelectedIndex`, handle `Sel
 `ItemTemplate`. The selection mode defaults to `Single, AlwaysSelected`, so a click on the selected segment keeps it
 selected and the first segment is selected when nothing else is. The arrow keys move the selection.
 
+Where "nothing chosen yet" is an answer of its own (a rating that was not given), set `SelectionMode="Single"`: no segment
+is selected until the user clicks one, and `SelectedItem` is null / `SelectedIndex` is -1. With the default the first segment
+would look like the answer.
+
+```xml
+<rice:RiceSegmentedControl SelectionMode="Single" ItemsSource="{Binding Scores}" SelectedItem="{Binding Score}" />
+```
+
 ## Properties
 
 | Property | Default | Description |

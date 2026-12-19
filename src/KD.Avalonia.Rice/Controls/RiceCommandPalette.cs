@@ -270,10 +270,31 @@ public class RiceCommandPalette : TemplatedControl
             case Key.Escape:
                 CloseRequested?.Invoke(this, EventArgs.Empty);
                 break;
+            case Key.Delete when e.KeyModifiers == KeyModifiers.None && SelectedMatch?.Command.Remove is not null
+                && (_searchBox is null || _searchBox.CaretIndex >= (_searchBox.Text?.Length ?? 0)):
+                RemoveSelected();
+                break;
             default:
                 return;
         }
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// Runs the selected entry's <see cref="RiceCommandItem.Remove"/> and takes it out of the list; the entry that takes
+    /// its place is selected.
+    /// </summary>
+    public void RemoveSelected()
+    {
+        if (SelectedMatch is not { Command.Remove: { } remove } match)
+            return;
+        var index = Matches.ToList().IndexOf(match);
+        remove();
+        _recent.Remove(match.Command);
+        var left = Matches.Where(m => m != match).ToList();
+        Matches = left;
+        SelectedMatch = left.Count == 0 ? null : left[Math.Clamp(index, 0, left.Count - 1)];
+        PseudoClasses.Set(":empty", left.Count == 0);
     }
 
     // Up from the first entry wraps to the last one and back; page steps stop at the ends.

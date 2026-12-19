@@ -5,7 +5,16 @@ public enum SchedulerViewMode
     Month,
     Week,
     Day,
+
+    /// <summary>The twelve months of a year, small; offered by the switch with <see cref="RiceScheduler.AvailableViews"/>.</summary>
+    Year,
 }
+
+/// <summary>
+/// The events of a day in the year view: the first three of <see cref="Events"/> as stripes, <see cref="HasMore"/> for
+/// the rest, <see cref="Fill"/> the all day or multi day event whose color is behind the day.
+/// </summary>
+internal sealed record DayMarks(IReadOnlyList<RiceCalendarEvent> Events, bool HasMore, RiceCalendarEvent? Fill, IReadOnlyList<string> Titles);
 
 /// <summary>Where a bar over days goes in a week row: from <see cref="Column"/>, <see cref="Span"/> days wide, in <see cref="Lane"/>.</summary>
 internal readonly record struct SpanPlacement(RiceCalendarEvent Event, int Column, int Span, int Lane, bool ContinuesBefore, bool ContinuesAfter);
@@ -36,6 +45,7 @@ internal static class SchedulerLayout
     {
         SchedulerViewMode.Month => (StartOfWeek(new DateTime(date.Year, date.Month, 1), firstDay), MonthWeeks * 7),
         SchedulerViewMode.Week => (StartOfWeek(date, firstDay), 7),
+        SchedulerViewMode.Year => (new DateTime(date.Year, 1, 1), DateTime.IsLeapYear(date.Year) ? 366 : 365),
         _ => (date.Date, 1),
     };
 
@@ -44,6 +54,7 @@ internal static class SchedulerLayout
     {
         SchedulerViewMode.Month => date.AddMonths(direction),
         SchedulerViewMode.Week => date.AddDays(7 * direction),
+        SchedulerViewMode.Year => date.AddYears(direction),
         _ => date.AddDays(direction),
     };
 
@@ -120,6 +131,47 @@ internal static class SchedulerLayout
         }
         Flush();
         return result;
+    }
+
+    /// <summary>How many events of a day get a stripe in the year view.</summary>
+    public const int MaxStripes = 3;
+
+    /// <summary>The marks of <paramref name="days"/> days from <paramref name="start"/>; longer and earlier events come first.</summary>
+    public static IReadOnlyList<DayMarks> MarksOf(IEnumerable<RiceCalendarEvent> events, DateTime start, int days)
+    {
+        var byDay = new List<RiceCalendarEvent>?[days];
+        var end = start.AddDays(days - 1);
+        foreach (var e in events
+                     .Where(e => e.FirstDay <= end && e.LastDay >= start)
+                     .OrderBy(e => e.IsMultiDay ? 0 : 1)
+                     .ThenBy(e => e.Start))
+        {
+            var last = Math.Min(days - 1, (e.LastDay - start).Days);
+            for (var d = Math.Max(0, (e.FirstDay - start).Days); d <= last; d++)
+                (byDay[d] ??= []).Add(e);
+        }
+        var none = new DayMarks([], false, null, []);
+        return byDay.Select(list => list is null
+            ? none
+            : new DayMarks(list.Take(MaxStripes).ToList(), list.Count > MaxStripes, list.FirstOrDefault(e => e.IsMultiDay),
+                list.Select(e => e.Title).ToList())).ToList();
+    }
+
+    /// <summary>The whole days from one day to another, in either order.</summary>
+    public static SchedulerRange DayRange(DateTime a, DateTime b) =>
+        a <= b ? new SchedulerRange(a.Date, b.Date.AddDays(1), true) : new SchedulerRange(b.Date, a.Date.AddDays(1), true);
+
+    /// <summary>
+    /// The time span from one minute of a day to another, in either order, widened to whole steps of
+    /// <paramref name="snap"/> minutes; at least one step.
+    /// </summary>
+    public static SchedulerRange TimeRange(DateTime day, double a, double b, int snap)
+    {
+        snap = Math.Max(1, snap);
+        var from = Math.Floor(Math.Min(a, b) / snap) * snap;
+        from = Math.Clamp(from, 0, 24 * 60 - snap);
+        var to = Math.Clamp(Math.Ceiling(Math.Max(a, b) / snap) * snap, from + snap, 24 * 60);
+        return new SchedulerRange(day.Date.AddMinutes(from), day.Date.AddMinutes(to), false);
     }
 
     /// <summary>Rounds minutes to the nearest multiple of <paramref name="step"/>.</summary>

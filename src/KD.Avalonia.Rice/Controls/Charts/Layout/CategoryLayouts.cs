@@ -245,7 +245,13 @@ internal static class CategoryLayouts
 
     // ---- radar ----
 
-    public static ChartScene Radar(ChartLayoutContext ctx, ChartCategoryData? data, bool fill)
+    /// <param name="ctx">Size, style and state of the chart.</param>
+    /// <param name="data">The categories and series.</param>
+    /// <param name="fill">Fills the polygons.</param>
+    /// <param name="minimum">Value at the center; NaN: 0.</param>
+    /// <param name="maximum">Value at the edge; NaN: a round number from the data.</param>
+    public static ChartScene Radar(ChartLayoutContext ctx, ChartCategoryData? data, bool fill,
+        double minimum = double.NaN, double maximum = double.NaN)
     {
         var scene = new ChartScene();
         var style = ctx.Style;
@@ -264,7 +270,7 @@ internal static class CategoryLayouts
         var labelWidth = categories.Select(c => style.Measure(c, small: true).Width).Max();
         var radius = Math.Max(10, Math.Min(area.Width / 2 - Math.Min(labelWidth, area.Width * 0.2) - 8, area.Height / 2 - line - 6));
         var center = area.Center;
-        var scale = ChartAxis.Nice(0, max, ChartAxis.TickCount(radius, line * 2.2));
+        var scale = ChartAxis.Fixed(0, max, minimum, maximum, ChartAxis.TickCount(radius, line * 2.2));
 
         Point At(double i, double r)
         {
@@ -273,7 +279,7 @@ internal static class CategoryLayouts
         }
 
         // Web: a polygon per tick, a spoke per category.
-        foreach (var tick in scale.Ticks.Where(t => t > 0))
+        foreach (var tick in scale.Ticks.Where(t => t > scale.Min))
         {
             var r = scale.Map(tick, 0, radius);
             scene.Add(new PathPrim { Points = Enumerable.Range(0, count).Select(i => At(i, r)).ToList(), Closed = true, Stroke = ChartBrush.Grid });
@@ -298,7 +304,7 @@ internal static class CategoryLayouts
         foreach (var s in series)
         {
             var paint = ChartPaint.Series(s, data.Series[s].Color);
-            var points = Enumerable.Range(0, count).Select(i => At(i, scale.Map(Math.Max(0, Value(data.Series[s], i)), 0, radius) * p)).ToList();
+            var points = Enumerable.Range(0, count).Select(i => At(i, scale.Map(Math.Clamp(Value(data.Series[s], i), scale.Min, scale.Max), 0, radius) * p)).ToList();
             scene.Add(new PathPrim { Points = points, Closed = true, Fill = fill ? paint : ChartPaint.None, Stroke = ChartPaint.None, Opacity = 0.2 });
             scene.Add(new PathPrim { Points = points, Closed = true, Stroke = paint, Thickness = 2 });
             for (var i = 0; i < count; i++)

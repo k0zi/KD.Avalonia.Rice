@@ -45,6 +45,37 @@ public class RiceAiTextPart : RiceAiPart
         }
     }
 
+    private string? _highlightText;
+    private int _currentHighlight = -1;
+
+    /// <summary>Marks every place of this text (case ignored) in the Markdown view of the part (<see cref="RiceAiMessage.Highlight"/>).</summary>
+    public string? HighlightText
+    {
+        get => _highlightText;
+        set => SetField(ref _highlightText, value);
+    }
+
+    /// <summary>The place of <see cref="HighlightText"/> marked as the current one (0 based), scrolled into view; -1: none.</summary>
+    public int CurrentHighlight
+    {
+        get => _currentHighlight;
+        set => SetField(ref _currentHighlight, value);
+    }
+
+    /// <summary>The number of places of <see cref="HighlightText"/> in the text (in the source text, case ignored).</summary>
+    public int HighlightCount => CountOf(Text, HighlightText);
+
+    internal static int CountOf(string text, string? find)
+    {
+        if (string.IsNullOrEmpty(find))
+            return 0;
+        var count = 0;
+        for (var i = text.IndexOf(find, StringComparison.OrdinalIgnoreCase); i >= 0;
+             i = text.IndexOf(find, i + find.Length, StringComparison.OrdinalIgnoreCase))
+            count++;
+        return count;
+    }
+
     /// <summary>Adds <paramref name="delta"/> to the end (UI thread; <see cref="RiceAiMessage.AppendText"/> moves there).</summary>
     public void Append(string delta)
     {
@@ -144,6 +175,86 @@ public class RiceAiThinkingPart : RiceAiPart
     internal static string FormatDuration(TimeSpan duration) => duration.TotalSeconds < 60
         ? $"{Math.Max(1, (int)Math.Round(duration.TotalSeconds))} s"
         : $"{(int)duration.TotalMinutes} min {duration.Seconds} s";
+}
+
+/// <summary>
+/// The steps of a finished answer folded into one line ("Worked for 12 s · 3 tools"), as the desktop AI apps show the
+/// work before the final answer; a click opens them. Made by <see cref="RiceAiMessage.CollapseSteps"/>, or filled by the
+/// application. Its <see cref="Parts"/> are shown with the same templates as the parts of a message.
+/// </summary>
+public class RiceAiStepsPart : RiceAiPart
+{
+    private bool _isExpanded;
+    private TimeSpan? _duration;
+    private string? _title;
+
+    public RiceAiStepsPart()
+    {
+        Parts.CollectionChanged += (_, _) => Changed();
+    }
+
+    /// <summary>The folded parts: tool calls, thinking, the text between them.</summary>
+    public ObservableCollection<RiceAiPart> Parts { get; } = [];
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => SetField(ref _isExpanded, value);
+    }
+
+    /// <summary>How long the steps took; shown in the <see cref="Header"/>.</summary>
+    public TimeSpan? Duration
+    {
+        get => _duration;
+        set
+        {
+            if (SetField(ref _duration, value))
+                OnPropertyChanged(nameof(Header));
+        }
+    }
+
+    /// <summary>The application's own header in place of the made one; null: the made one.</summary>
+    public string? Title
+    {
+        get => _title;
+        set
+        {
+            if (SetField(ref _title, value))
+                OnPropertyChanged(nameof(Header));
+        }
+    }
+
+    /// <summary>The tool calls among the <see cref="Parts"/>.</summary>
+    public int ToolCallCount => Parts.OfType<RiceAiToolCallPart>().Count();
+
+    /// <summary>A tool call among the <see cref="Parts"/> failed or was denied.</summary>
+    public bool HasProblem => Parts.OfType<RiceAiToolCallPart>().Any(t => t.IsFailed || t.IsDenied);
+
+    /// <summary>
+    /// <see cref="Title"/>, or "Worked for 12 s · 3 tools" (<see cref="RiceStrings.AiChatWorkedFor"/>,
+    /// <see cref="RiceStrings.AiChatToolCount"/>, <see cref="RiceStrings.AiChatSteps"/>).
+    /// </summary>
+    public string Header
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(Title))
+                return Title;
+            var pieces = new List<string>();
+            if (Duration is { } duration)
+                pieces.Add(string.Format(RiceStrings.AiChatWorkedFor, RiceAiThinkingPart.FormatDuration(duration)));
+            if (ToolCallCount is var tools and > 0)
+                pieces.Add(tools == 1 ? RiceStrings.AiChatToolCountOne : string.Format(RiceStrings.AiChatToolCount, tools));
+            return pieces.Count > 0 ? string.Join(" · ", pieces) : RiceStrings.AiChatSteps;
+        }
+    }
+
+    private void Changed()
+    {
+        OnPropertyChanged(nameof(ToolCallCount));
+        OnPropertyChanged(nameof(HasProblem));
+        OnPropertyChanged(nameof(Header));
+    }
 }
 
 /// <summary>State of a <see cref="RiceAiToolCallPart"/>.</summary>

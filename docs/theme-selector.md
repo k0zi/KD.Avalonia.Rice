@@ -111,3 +111,22 @@ themes.SystemFontNames;           // installed font families, sorted
 
 `PropertyChanged` reports `SelectedFontName` and `CurrentFontFamily` changes. Text: `RiceStrings.DefaultFont`
 (`"Default ({0})"`, `{0}` is the app's font).
+
+## Where the choice is saved
+
+In `rice.json` in the storage folder, unless `RiceOptions.ThemeStore` is set. A web app has no such file, and an app whose
+users sign in may want to keep the choice with the user:
+
+```csharp
+public sealed class UserThemeStore(UserSettings settings) : IThemeStore
+{
+    public ThemeSettings Load() => new(settings.Theme, settings.Font); // null: not chosen
+
+    public void Save(ThemeSettings chosen) => settings.SaveLater(chosen.ThemeId, chosen.FontFamily);
+}
+
+.UseRice(o => o.ThemeStore = new UserThemeStore(settings))
+```
+
+Both run on the UI thread, so they should not wait for a server: return what is known, and call
+`ThemeManager.Instance.Reload()` when the settings arrive or another user signs in.

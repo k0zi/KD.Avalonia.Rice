@@ -117,7 +117,10 @@ public class RiceSideMenuItem : TreeViewItem
     protected override void OnKeyDown(KeyEventArgs e)
     {
         var activate = !e.Handled && e.Key is Key.Enter or Key.Space;
-        base.OnKeyDown(e);
+        if (Parent is RiceSideMenu menu && menu.HandleIconOnlyKey(this, e))
+            e.Handled = true;
+        else
+            base.OnKeyDown(e);
         if (activate)
         {
             OnClick();

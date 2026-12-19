@@ -44,6 +44,9 @@
         <rice:RiceSideMenuItem Name="CodeViewItem" Icon="{x:Static icons:MaterialIconKind.CodeTags}" Header="Code view" />
         <rice:RiceSideMenuItem Name="DockLayoutItem" Icon="{x:Static icons:MaterialIconKind.ViewQuiltOutline}" Header="Dock layout" />
         <rice:RiceSideMenuItem Name="SchedulerItem" Icon="{x:Static icons:MaterialIconKind.CalendarMonthOutline}" Header="Calendar" />
+        <rice:RiceSideMenuItem Name="ResourceTimelineItem" Icon="{x:Static icons:MaterialIconKind.ChartGantt}" Header="Resource timeline" />
+        <rice:RiceSideMenuItem Name="OrgChartItem" Icon="{x:Static icons:MaterialIconKind.Sitemap}" Header="Organization chart" />
+        <rice:RiceSideMenuItem Name="PivotGridItem" Icon="{x:Static icons:MaterialIconKind.TablePivot}" Header="Pivot grid" />
         <rice:RiceSideMenuItem Name="DiffItem" Icon="{x:Static icons:MaterialIconKind.FileCompare}" Header="Diff" />
       </rice:RiceSideMenuItem>
       <rice:RiceSideMenu.Footer>

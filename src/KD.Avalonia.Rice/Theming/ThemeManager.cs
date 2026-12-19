@@ -34,7 +34,7 @@ public sealed class ThemeManager : INotifyPropertyChanged
     // Fluent's (and RiceWindow's) font resource: windows take their font from it, and every control inherits it.
     internal const string FontResourceKey = "ContentControlThemeFontFamily";
 
-    private ThemeSettingsStore? _store;
+    private IThemeStore? _store;
     private ThemeSettings _settings = new();
     private RiceTheme _currentTheme;
     private string? _selectedFontName;
@@ -113,19 +113,30 @@ public sealed class ThemeManager : INotifyPropertyChanged
     internal Func<string, bool> IsFontAvailable { get; set; } = CheckFontAvailable;
 
     /// <summary>Applies the given options and restores the saved theme and font. Called by <c>UseRice</c>.</summary>
-    public void Configure(RiceOptions options) => Configure(options, ThemeSettingsStore.ForApp(options.AppInfo.AppId));
+    public void Configure(RiceOptions options) => Configure(options, options.ThemeStore ?? ThemeSettingsStore.For(options));
 
-    internal void Configure(RiceOptions options, ThemeSettingsStore store)
+    internal void Configure(RiceOptions options, IThemeStore store)
     {
         if (options.SupportedThemes.Count == 0)
             throw new ArgumentException("At least one supported theme is required.", nameof(options));
 
         Options = options;
         _store = store;
-        _settings = store.Load();
+        Reload();
+    }
+
+    /// <summary>
+    /// Applies the theme and font that are saved now: for an <see cref="IThemeStore"/> whose settings arrive after the start
+    /// or change with the user.
+    /// </summary>
+    public void Reload()
+    {
+        if (_store is null)
+            return;
+        _settings = _store.Load();
 
         var savedId = HasThemeChoice ? _settings.ThemeId : null;
-        _currentTheme = Find(savedId) ?? Find(options.DefaultThemeId) ?? SupportedThemes[0];
+        _currentTheme = Find(savedId) ?? Find(Options.DefaultThemeId) ?? SupportedThemes[0];
         _selectedFontName = HasFontChoice ? Normalize(_settings.FontFamily) : null;
         InvalidateFont();
         Apply();
@@ -475,6 +486,22 @@ public sealed class ThemeManager : INotifyPropertyChanged
         target["RiceSchedulerOffHoursBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x08 : (byte)0x05));
         target["RiceSchedulerTodayBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Accent, p.IsDark ? (byte)0x14 : (byte)0x0C));
         target["RiceSchedulerNowBrush"] = new SolidColorBrush(p.Danger);
+        // Selected days and hours, and public holidays.
+        target["RiceSchedulerSelectionBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Accent, p.IsDark ? (byte)0x40 : (byte)0x30));
+        target["RiceSchedulerHolidayBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Danger, p.IsDark ? (byte)0x24 : (byte)0x16));
+
+        // Organization chart: the cards and the lines between them, and the card a dragged one would go below.
+        target["RiceOrgChartNodeBrush"] = new SolidColorBrush(p.Surface);
+        target["RiceOrgChartNodeBorderBrush"] = new SolidColorBrush(p.IsHighContrast ? p.Foreground : p.Border);
+        target["RiceOrgChartLineBrush"] = new SolidColorBrush(p.IsHighContrast
+            ? p.Foreground
+            : ColorMath.Blend(p.Background, p.Foreground, p.IsDark ? 0.38 : 0.30));
+        target["RiceOrgChartDropBrush"] = new SolidColorBrush(ColorMath.Blend(p.Surface, p.Accent, p.IsDark ? 0.30 : 0.18));
+
+        // Resource timeline: header, every second row and the days on which too many bars run at once.
+        target["RiceTimelineHeaderBrush"] = new SolidColorBrush(ColorMath.Blend(p.Background, p.Foreground, p.IsDark ? 0.08 : 0.06));
+        target["RiceTimelineRowAltBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x0A : (byte)0x06));
+        target["RiceTimelineOverlapBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Warning, p.IsDark ? (byte)0x38 : (byte)0x40));
 
         // Chart colors (pie slices, gantt sections, mind map branches): the accent first, then fixed hues.
         string[] series = ["#4C9AFF", "#36B37E", "#FFAB00", "#FF5630", "#8B5CF6", "#00B8D9", "#E5892E"];
@@ -499,6 +526,10 @@ public sealed class ThemeManager : INotifyPropertyChanged
         }
         target["RiceToastShadow"] = Shadow(4, 16, p.IsDark ? 0.45 : 0.14);
 
+        // The same colors as text: the plain ones are for fills and too faint for letters on some backgrounds.
+        foreach (var (kind, color) in new[] { ("Success", p.Success), ("Warning", p.Warning), ("Danger", p.Danger) })
+            target[$"Rice{kind}TextBrush"] = new SolidColorBrush(ColorMath.Readable(color, p.Foreground, p.Background, p.Surface));
+
         // Skeleton placeholders: a faint block of the text color, a lighter band sweeping over it.
         target["RiceSkeletonBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x1C : (byte)0x14));
         target["RiceSkeletonHighlightBrush"] = new SolidColorBrush(p.IsDark
@@ -508,6 +539,8 @@ public sealed class ThemeManager : INotifyPropertyChanged
         // Command palette: a dimmed window behind it; tab strip and segmented control tracks.
         target["RiceBackdropBrush"] = new SolidColorBrush(Color.FromArgb(p.IsDark ? (byte)0x80 : (byte)0x40, 0, 0, 0));
         target["RicePopupShadow"] = Shadow(8, 32, p.IsDark ? 0.55 : 0.22);
+        // Dialogs shown over the content, higher above it than a popup.
+        target["RiceDialogShadow"] = Shadow(16, 48, p.IsDark ? 0.6 : 0.28);
         target["RiceTrackBrush"] = new SolidColorBrush(ColorMath.Blend(p.Background, p.Foreground, p.IsDark ? 0.08 : 0.06));
         target["RiceHoverBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Foreground, p.IsDark ? (byte)0x18 : (byte)0x10));
         target["RiceSelectedRowBrush"] = new SolidColorBrush(ColorMath.WithAlpha(p.Accent, p.IsDark ? (byte)0x38 : (byte)0x24));

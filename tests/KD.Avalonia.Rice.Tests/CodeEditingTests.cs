@@ -97,6 +97,7 @@ public class CodeEditingTests
     [InlineData("py", "#")]
     [InlineData("yml", "#")]
     [InlineData("sql", "--")]
+    [InlineData("il", "//")]
     [InlineData("xaml", null)]
     [InlineData(null, null)]
     public void Languages_have_their_line_comment(string? language, string? prefix)

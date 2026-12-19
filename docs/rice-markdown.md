@@ -97,7 +97,7 @@ control theme: no scroll viewer of its own, no padding, as high as its content.
 | HTML | Not rendered: the text of HTML blocks is shown; `<img>`, `<br>`, `<a href>`, `<b>`, `<i>`, `<code>`, `<kbd>`, `<sup>`, `<sub>`, `<mark>`, `<s>`, `<u>` and `align="center"` are honored |
 
 Code blocks are colored for C#, XML / XAML / AXAML / HTML, JSON, JavaScript / TypeScript, Python, bash / shell, SQL,
-YAML, PlantUML and Mermaid (language names and the usual aliases: `cs`, `xaml`, `ts`, `sh`, `yml`, `puml`, …); other
+YAML, PlantUML, Mermaid and .NET IL (language names and the usual aliases: `cs`, `xaml`, `ts`, `sh`, `yml`, `puml`, `msil`, …); other
 languages are shown in one color. `CodeHighlighter.Highlight(code, language)` gives the tokens for your own use.
 
 `MarkdownDocument.Parse(text)` gives the parsed document without a view: `Blocks` (`MdHeading`, `MdParagraph`,
@@ -125,8 +125,26 @@ flowchart LR
 | Gantt | `gantt` | `title`, `dateFormat` (Day.js tokens, `X` / `x`), `axisFormat` (`%Y-%m-%d` …), `section`, tasks `Name : [done, active, crit, milestone,] [id,] start\|after id, end\|duration\|until id` (durations `ms` `s` `m` `h` `d` `w` `M` `y`) |
 | Mind map | `mindmap` | indentation tree, shapes `[ ]` `( )` `(( ))` `)) ((` `) (` `{{ }}` |
 
-A front matter title (`---` / `title: …` / `---`) becomes the diagram title. `%%` comments are skipped; `classDef`,
-`class`, `style`, `linkStyle`, `click` and `%%{init}%%` are accepted and ignored – the theme does the colors.
+A front matter title (`---` / `title: …` / `---`) becomes the diagram title. `%%` comments are skipped; `click` and
+`%%{init}%%` are accepted and ignored.
+
+Flowcharts take their own colors: `style id …`, `classDef name …` with `class id1,id2 name` or `id:::name`
+(`classDef default` applies to every node), and `linkStyle 0,2 …` / `linkStyle default …` for links, counted in the
+order they are written. The properties read are `fill`, `stroke`, `stroke-width`, `stroke-dasharray` and `color`
+(the node's text, the link's label); colors are hex (`#f9f`, `#ff99ff`, `#ff99ff80`), `rgb()` / `rgba()` or names. A node
+with a fill but no `color` gets black or white text, whichever reads better. The model keeps them in
+`MermaidNode.Style`, `MermaidNode.Classes`, `MermaidEdge.Style`, `MermaidSubgraph.Style` and
+`MermaidFlowchart.ClassDefinitions` (`MermaidStyle.Parse` reads such a list). `ShowDiagramColors = false` draws everything
+in the theme's colors, and the high contrast theme always does. In the other diagram types the styling statements are
+accepted and ignored.
+
+```mermaid
+flowchart LR
+    A[Build] --> B{Tests} -->|fail| C[Fix]
+    classDef bad fill:#f96,stroke:#c30
+    class C bad
+    linkStyle 1 stroke:#c30,stroke-width:2px
+```
 
 `MermaidDocument.Parse(text)` reads Mermaid text without a view. Sequence, class and state diagrams become the UML
 models of the [UML controls](rice-uml.md) (`UmlSequenceDiagram`, `UmlGraphDiagram`), so they can also be shown in a
@@ -143,6 +161,7 @@ throws. In a `MarkdownView` a block that cannot be read is shown as code with th
 | `Zoom`, `MinZoom`, `MaxZoom` | `1`, `0.1`, `4` | Scale, two-way bindable. |
 | `SelectedElement` | `null` | The selected model object (`MermaidNode`, `MermaidEdge`, `MermaidEntity`, `MermaidGanttTask`, `UmlElement`, …). |
 | `IsSelectionEnabled`, `ShowGrid`, `ShowZoomControls` | `true` | As in `UmlDiagramView`. |
+| `ShowDiagramColors` | `true` | The flowchart's own colors (`style`, `classDef`, `linkStyle`); `false`, or the high contrast theme, uses the theme's. Also on `UmlDiagramCanvas`, so a style can turn it off in Markdown views. |
 
 `ZoomIn()`, `ZoomOut()`, `ResetZoom()` and `ZoomToFit()` work like the buttons; the keyboard and mouse work as in
 `UmlDiagramView`.
@@ -175,6 +194,6 @@ and strike throughs are shown, faded code at half strength.
 
 - HTML is not rendered (see the table above); SVG images are not supported (shown as their alt text), nor math.
 - Text can be selected within one paragraph, table cell or code block, not across them.
-- Mermaid: only the types above; colors from `classDef` / `style` are not applied; `click` has no effect; concurrent
+- Mermaid: only the types above; colors from `classDef` / `style` / `linkStyle` only in flowcharts; `click` has no effect; concurrent
   state regions are drawn as one region; gantt `excludes` is accepted but weekends are not skipped.
 - Big documents are rendered as a whole (no virtualization); thousands of blocks take a moment to show.

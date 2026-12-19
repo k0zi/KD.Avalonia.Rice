@@ -4,7 +4,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace KD.Avalonia.Rice.Controls;
 
@@ -22,7 +24,7 @@ public class RiceSideMenu : TreeView
     public static readonly StyledProperty<bool> IsCollapsedProperty =
         AvaloniaProperty.Register<RiceSideMenu, bool>(nameof(IsCollapsed), inherits: true,
             defaultBindingMode: global::Avalonia.Data.BindingMode.TwoWay,
-            coerce: (o, value) => value || o is RiceSideMenu { IsIconOnly: true });
+            coerce: (o, value) => o is RiceSideMenu menu ? menu.CoerceIsCollapsed(value) : value);
 
     public static readonly StyledProperty<bool> IsIconOnlyProperty =
         AvaloniaProperty.Register<RiceSideMenu, bool>(nameof(IsIconOnly));
@@ -53,6 +55,10 @@ public class RiceSideMenu : TreeView
 
     private Button? _collapseButton;
     private readonly List<RiceSideMenuItem> _selectionPath = [];
+    // Parents (data items) of an item chosen in the flyout that have no container yet.
+    private readonly List<object> _parentsToExpand = [];
+    private bool _closingToIcons;
+    private bool _reopenAfterIconOnly;
 
     public bool IsCollapsed
     {
@@ -201,7 +207,9 @@ public class RiceSideMenu : TreeView
     {
         base.ContainerForItemPreparedOverride(container, item, index);
         // Containers of data items are created later, the selection may have been set before.
-        if (SelectedItem is not null && _selectionPath.Count == 0)
+        if (item is not null && _parentsToExpand.Remove(item))
+            container.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
+        if (SelectedItem is not null && (_selectionPath.Count == 0 || Equals(item, SelectedItem)))
             UpdateSelectionPath();
     }
 
@@ -242,58 +250,100 @@ public class RiceSideMenu : TreeView
     {
         var flyout = new MenuFlyout { Placement = PlacementMode.RightEdgeAlignedTop };
         foreach (var item in parent.Items)
-            flyout.Items.Add(SubMenuItem(item, parent.ItemTemplate));
+            flyout.Items.Add(SubMenuItem(item, ItemTemplateOf(parent), []));
         flyout.ShowAt(parent);
 
-        MenuItem SubMenuItem(object? item, IDataTemplate? itemTemplate)
+        Control SubMenuItem(object? item, IDataTemplate? itemTemplate, object[] dataParents)
         {
             if (item is RiceSideMenuItem menuItem)
             {
                 // Header controls already have a parent, so only their text is shown.
+                var header = menuItem.Header is Control control ? ControlText(control) : menuItem.Header;
                 var entry = new MenuItem
                 {
-                    Header = menuItem.Header is Control header ? RiceDockTab.HeaderText(header) : menuItem.Header,
+                    Header = menuItem.HeaderTemplate is null ? WithoutAccessKey(header) : header,
                     HeaderTemplate = menuItem.HeaderTemplate,
                     IsEnabled = menuItem.IsEnabled,
                     IsVisible = menuItem.IsVisible,
                 };
                 if (ShareableIcon(menuItem.Icon) is { } icon)
                     entry.Icon = new RiceIconPresenter { Content = icon, Width = 16, Height = 16 };
-                if (menuItem.IsSelected || menuItem.HasSelectedChild)
+                // Not IsSelected: that is only set once the item was visible in the menu itself.
+                if (ReferenceEquals(menuItem, SelectedItem) || menuItem.HasSelectedChild)
                     entry.FontWeight = FontWeight.SemiBold;
                 if (menuItem.HasChildren)
                 {
                     foreach (var child in menuItem.Items)
-                        entry.Items.Add(SubMenuItem(child, menuItem.ItemTemplate));
+                        entry.Items.Add(SubMenuItem(child, ItemTemplateOf(menuItem), []));
                 }
                 else
                 {
                     entry.Click += (_, _) =>
                     {
                         SelectedItem = menuItem;
+                        AttachToParents(menuItem);
                         menuItem.PerformClick();
                     };
                 }
                 return entry;
             }
 
+            if (item is Separator)
+                return new Separator();
+
             // Data items have no containers yet (their parent was never expanded): the template tells their sub items.
-            var template = item is null ? itemTemplate : parent.FindDataTemplate(item, itemTemplate);
-            var dataEntry = new MenuItem { Header = item, HeaderTemplate = template };
+            // Other controls belong to the menu, like the header controls above.
+            var template = item is null or Control ? null : parent.FindDataTemplate(item, itemTemplate);
+            var dataHeader = item is Control other ? ControlText(other) : item;
+            var dataEntry = new MenuItem
+            {
+                Header = template is null ? WithoutAccessKey(dataHeader) : dataHeader,
+                HeaderTemplate = template,
+            };
             if (Equals(item, SelectedItem))
                 dataEntry.FontWeight = FontWeight.SemiBold;
             foreach (var child in ChildrenOf(item, template))
-                dataEntry.Items.Add(SubMenuItem(child, itemTemplate));
+                dataEntry.Items.Add(SubMenuItem(child, itemTemplate, [.. dataParents, item!]));
             if (dataEntry.ItemCount == 0)
             {
                 dataEntry.Click += (_, _) =>
                 {
                     SelectedItem = item;
                     if (_selectionPath.Count == 0)
+                    {
                         MarkSelectionPath(parent);
+                        _parentsToExpand.AddRange(dataParents);
+                    }
                 };
             }
             return dataEntry;
+        }
+
+        // Never shown in the menu, an item has no visual parent its Click could bubble to: creates the items panels.
+        static void AttachToParents(RiceSideMenuItem item)
+        {
+            if (item.GetVisualParent() is not null || item.Parent is not RiceSideMenuItem owner)
+                return;
+            AttachToParents(owner);
+            owner.ApplyTemplate();
+            owner.Presenter?.ApplyTemplate();
+        }
+
+        static IDataTemplate? ItemTemplateOf(ItemsControl control) =>
+            control.ItemTemplate ?? (control.DisplayMemberBinding is { } member
+                ? new FuncDataTemplate<object?>((_, _) => new TextBlock { [!TextBlock.TextProperty] = member })
+                : null);
+
+        // A menu entry takes "_" for an access key and hides it, the side menu shows it.
+        static object? WithoutAccessKey(object? header) => header is string text ? text.Replace("_", "__") : header;
+
+        static string ControlText(Control header)
+        {
+            var texts = header.GetSelfAndLogicalDescendants().OfType<TextBlock>()
+                .Select(block => block.Text).Where(text => !string.IsNullOrEmpty(text)).ToList();
+            if (texts.Count > 0)
+                return string.Join(" ", texts);
+            return header is ContentControl { Content: string content } ? content : string.Empty;
         }
 
         static List<object?> ChildrenOf(object? item, IDataTemplate? template)
@@ -303,6 +353,33 @@ public class RiceSideMenu : TreeView
             var probe = new ItemsControl();
             using var binding = tree.BindChildren(probe, ItemsSourceProperty, item);
             return [.. probe.Items];
+        }
+    }
+
+    // Keys of the focused item in an icon only menu. The default handling works on the sub items inside the menu, which
+    // are never visible there: it would expand them unseen, and the focus could not move past them.
+    internal bool HandleIconOnlyKey(RiceSideMenuItem item, KeyEventArgs e)
+    {
+        if (!IsIconOnly || e.Handled || e.KeyModifiers != KeyModifiers.None || !item.IsFocused || item.Parent != this)
+            return false;
+        switch (e.Key)
+        {
+            case Key.Enter or Key.Right when item.HasChildren:
+                ShowSubItems(item);
+                return true;
+            case Key.Left when item.HasChildren:
+                return true;
+            case Key.Up or Key.Down:
+                var step = e.Key == Key.Down ? 1 : -1;
+                for (var i = IndexFromContainer(item) + step; i >= 0 && i < ItemCount; i += step)
+                {
+                    if (ContainerFromIndex(i) is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } next
+                        && next.Focus(NavigationMethod.Directional))
+                        break;
+                }
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -330,7 +407,12 @@ public class RiceSideMenu : TreeView
         if (change.Property == IsIconOnlyProperty)
         {
             PseudoClasses.Set(":icononly", IsIconOnly);
+            var reopen = !IsIconOnly && _reopenAfterIconOnly;
+            _closingToIcons = IsIconOnly && !IsCollapsed;
             CoerceValue(IsCollapsedProperty);
+            _closingToIcons = false;
+            if (reopen)
+                SetCurrentValue(IsCollapsedProperty, false);
         }
         else if (change.Property == IsCollapsedProperty)
         {
@@ -344,12 +426,21 @@ public class RiceSideMenu : TreeView
         }
     }
 
+    // A two-way binding writes the forced true to its source and gets it back as the new value, so the open state is
+    // remembered here. A value set later, while the menu is icon only, replaces it.
+    private bool CoerceIsCollapsed(bool value)
+    {
+        _reopenAfterIconOnly = _closingToIcons && (value || _reopenAfterIconOnly);
+        return value || IsIconOnly;
+    }
+
     // Marks the parents of the selected item (they show the indicator while closed) and expands them.
     private void UpdateSelectionPath()
     {
         foreach (var item in _selectionPath)
             item.HasSelectedChild = false;
         _selectionPath.Clear();
+        _parentsToExpand.Clear();
 
         var selected = SelectedItem switch
         {

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 
 namespace KD.Avalonia.Rice.Controls.Uml;
 
@@ -138,6 +139,10 @@ internal sealed class ShapePrim : UmlPrim
     public Rect Rect { get; init; }
     public UmlBrush Fill { get; init; } = UmlBrush.Node;
     public UmlBrush Stroke { get; init; } = UmlBrush.Border;
+    /// <summary>A color of the diagram's own (Mermaid <c>style</c>) over <see cref="Fill"/>, when the canvas shows them.</summary>
+    public Color? FillColor { get; init; }
+    /// <summary>A color of the diagram's own over <see cref="Stroke"/>.</summary>
+    public Color? StrokeColor { get; init; }
     public double Thickness { get; init; } = 1;
     public double Radius { get; init; }
     public bool Shadow { get; init; }
@@ -158,12 +163,16 @@ internal sealed class TextPrim : UmlPrim
     public bool Underline { get; init; }
     public bool Center { get; init; }
     public UmlBrush Brush { get; init; } = UmlBrush.Text;
+    /// <summary>A color of the diagram's own over <see cref="Brush"/>.</summary>
+    public Color? Color { get; set; }
 }
 
 internal sealed class LinePrim : UmlPrim
 {
     public required IReadOnlyList<Point> Points { get; init; }
     public UmlBrush Brush { get; init; } = UmlBrush.Line;
+    /// <summary>A color of the diagram's own over <see cref="Brush"/>.</summary>
+    public Color? Color { get; init; }
     public double Thickness { get; init; } = 1.25;
     public UmlStroke Style { get; init; }
     public UmlCurve Curve { get; init; }
@@ -176,6 +185,8 @@ internal sealed class HeadPrim : UmlPrim
     public Vector Direction { get; init; }
     public UmlArrowHead Head { get; init; }
     public UmlBrush Brush { get; init; } = UmlBrush.Line;
+    /// <summary>A color of the diagram's own over <see cref="Brush"/>.</summary>
+    public Color? Color { get; init; }
 }
 
 internal sealed class GlyphPrim : UmlPrim

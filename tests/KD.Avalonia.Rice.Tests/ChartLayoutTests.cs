@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 using KD.Avalonia.Rice.Controls.Charts;
 using KD.Avalonia.Rice.Controls.Uml;
 using KD.Avalonia.Rice.Demo;
@@ -313,5 +314,56 @@ public class ChartLayoutTests
         var scene = CategoryLayouts.Bars(Context(), null, BarMode.Single, false, false);
 
         Assert.Contains(scene.Prims.OfType<LabelPrim>(), t => t.Text == RiceStrings.ChartNoData);
+    }
+
+    [Theory]
+    [InlineData(1, 5, new[] { 1.0, 2, 3, 4, 5 })]
+    [InlineData(double.NaN, 5, new[] { 0.0, 1, 2, 3, 4, 5 })]
+    [InlineData(1, double.NaN, new[] { 1.0, 2, 3, 4, 5 })]
+    [InlineData(0, 7, new[] { 0.0, 1.75, 3.5, 5.25, 7 })]
+    public void A_fixed_scale_ends_where_it_is_told(double minimum, double maximum, double[] ticks)
+    {
+        Assert.Equal(ticks, ChartAxis.Fixed(0, 4.6, minimum, maximum, 6).Ticks);
+    }
+
+    [Fact]
+    public void A_fixed_scale_without_ends_or_turned_around_is_a_nice_one()
+    {
+        Assert.Equal(ChartAxis.Nice(0, 97, 6), ChartAxis.Fixed(0, 97, double.NaN, double.NaN, 6));
+        Assert.True(ChartAxis.Fixed(0, 97, 5, 5, 6).Range > 0);
+        Assert.True(ChartAxis.Fixed(0, 97, 9, 2, 6).Range > 0);
+    }
+
+    [Fact]
+    public void A_radar_keeps_to_its_range()
+    {
+        var data = new ChartCategoryData(["A", "B", "C"], new ChartSeries("S", 5, 1, 9));
+
+        var scene = CategoryLayouts.Radar(Context(), data, fill: false, minimum: 1, maximum: 5);
+
+        var rim = scene.Prims.OfType<PathPrim>().Where(p => p.Closed && p.Stroke == ChartBrush.Grid).MaxBy(p => p.Points[1].X)!.Points;
+        var shape = scene.Prims.OfType<PathPrim>().Single(p => p.Closed && p.Thickness == 2).Points;
+        var center = scene.Prims.OfType<PathPrim>().First(p => !p.Closed).Points[0];
+        Assert.Equal(rim[0], shape[0]); // 5 of 5
+        Assert.Equal(center, shape[1]); // 1 is the center
+        Assert.Equal(rim[2], shape[2]); // 9 stays at the edge
+        Assert.Contains(scene.Items, i => i.Tooltip == "C: 9");
+    }
+
+    [Fact]
+    public void A_heatmap_takes_a_range_and_colors()
+    {
+        var data = new HeatmapData(["x", "y", "z"], new HeatmapRow("r", 5, 10, 20));
+        double[] Strengths(ChartScene scene) =>
+            [.. scene.Prims.OfType<RectPrim>().Where(p => p.Item >= 0 && p.Fill.Brush == ChartBrush.HeatHigh).Select(p => Math.Round(p.Opacity, 3))];
+
+        Assert.Equal([0.04, 0.36, 1], Strengths(XYLayouts.Heatmap(Context(), data, false)));
+        Assert.Equal([0.52, 1, 1], Strengths(XYLayouts.Heatmap(Context(), data, false, minimum: 0, maximum: 10)));
+
+        var red = Colors.Red;
+        var colored = XYLayouts.Heatmap(Context(), data, false, color: c => c.Value == 10 ? red : null);
+        Assert.Equal([null, red, null], colored.Prims.OfType<RectPrim>().Where(p => p.Item >= 0 && p.Fill.Brush == ChartBrush.HeatHigh).Select(p => p.Fill.Color));
+        // No scale from little to much under colors of one's own.
+        Assert.DoesNotContain(colored.Prims.OfType<RectPrim>(), p => p.Item < 0);
     }
 }

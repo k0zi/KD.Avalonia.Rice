@@ -220,4 +220,55 @@ public class RiceAiPrompt
 
     /// <summary>The suggestions picked after "@" that are still in the text.</summary>
     public IReadOnlyList<RiceAiMention> Mentions { get; init; } = [];
+
+    /// <summary>
+    /// Sent while an answer was being written (<see cref="RiceAiChat.AllowSubmitWhileBusy"/>): the application queues it
+    /// for after the answer, or steers the answer with it; mark a queued message with <see cref="RiceAiMessage.IsQueued"/>.
+    /// </summary>
+    public bool WhileBusy { get; init; }
+
+    /// <summary>
+    /// Sent with Ctrl+Enter (<see cref="RiceAiChat.SubmitQueued"/>): to wait until the running answer ends, while Enter
+    /// may steer it. Without a running answer the application sends it as usual.
+    /// </summary>
+    public bool Queue { get; init; }
+}
+
+/// <summary>
+/// A button of the application under the messages, after the built in ones (e.g. "Back to here", "Branch from here").
+/// The <see cref="Command"/> gets the message; <see cref="RiceAiChat.MessageActionInvoked"/> is raised too.
+/// </summary>
+public class RiceAiMessageAction
+{
+    public RiceAiMessageAction()
+    {
+    }
+
+    public RiceAiMessageAction(string title, object? icon = null, System.Windows.Input.ICommand? command = null)
+    {
+        Title = title;
+        Icon = icon;
+        Command = command;
+    }
+
+    /// <summary>The tooltip and the accessible name of the button.</summary>
+    public string Title { get; init; } = "";
+
+    /// <summary>A <c>MaterialIconKind</c>, an image or any control.</summary>
+    public object? Icon { get; init; }
+
+    /// <summary>Executed with the <see cref="RiceAiMessage"/>; a false <c>CanExecute</c> disables the button.</summary>
+    public System.Windows.Input.ICommand? Command { get; init; }
+
+    /// <summary>The messages that get the button: user or assistant ones; null: both.</summary>
+    public RiceAiRole? Role { get; init; }
+
+    /// <summary>Decides per message whether it gets the button (asked when the message is shown); null: every one.</summary>
+    public Func<RiceAiMessage, bool>? AppliesTo { get; init; }
+
+    /// <summary>Whether a message gets the button: its role, then <see cref="AppliesTo"/>.</summary>
+    public bool IsFor(RiceAiMessage message) =>
+        message.Role != RiceAiRole.System && (Role is not { } role || role == message.Role) && AppliesTo?.Invoke(message) != false;
+
+    public override string ToString() => Title;
 }

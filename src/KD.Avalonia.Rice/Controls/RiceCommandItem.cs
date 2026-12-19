@@ -53,6 +53,13 @@ public class RiceCommandItem
     /// </summary>
     public bool KeepOpen { get; set; }
 
+    /// <summary>
+    /// Takes the entry away from where it comes from, e.g. a file from a list of recent files. When set, Delete in the
+    /// palette runs it for the selected entry (with the caret at the end of the search) and the entry leaves the list;
+    /// Backspace always edits the search.
+    /// </summary>
+    public Action? Remove { get; set; }
+
     /// <summary>The <see cref="Gesture"/> as shown on this platform, e.g. "Ctrl+Shift+P".</summary>
     public string? GestureText => Gesture?.ToString("p", null);
 

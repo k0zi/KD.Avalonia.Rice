@@ -2,6 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rice="clr-namespace:KD.Avalonia.Rice.Controls"
         xmlns:sched="clr-namespace:KD.Avalonia.Rice.Controls.Scheduling"
+        xmlns:org="clr-namespace:KD.Avalonia.Rice.Controls.OrgCharts"
+        xmlns:pivot="clr-namespace:KD.Avalonia.Rice.Controls.Pivot"
         xmlns:uml="clr-namespace:KD.Avalonia.Rice.Controls.Uml"
         xmlns:md="clr-namespace:KD.Avalonia.Rice.Controls.Markdowns">
   <!-- Gradient windows (RiceWindow:gradient): the large surfaces of the Rice controls turn translucent,
@@ -14,6 +16,8 @@
                    rice|RiceWindow:gradient rice|RicePropertyGrid,
                    rice|RiceWindow:gradient rice|RiceRibbon,
                    rice|RiceWindow:gradient sched|RiceScheduler,
+                   rice|RiceWindow:gradient sched|RiceResourceTimeline,
+                   rice|RiceWindow:gradient pivot|RicePivotGrid,
                    rice|RiceWindow:gradient rice|RiceDockGroupView,
                    rice|RiceWindow:gradient rice|RiceDockTab:document:selected,
                    rice|RiceWindow:gradient rice|RiceDockLayout Button.rice-dock-strip">
@@ -21,7 +25,8 @@
   </Style>
 
   <!-- Diagrams are drawn on the window color; let the gradient show instead. -->
-  <Style Selector="rice|RiceWindow:gradient uml|UmlDiagramView, rice|RiceWindow:gradient md|MermaidView">
+  <Style Selector="rice|RiceWindow:gradient uml|UmlDiagramView, rice|RiceWindow:gradient md|MermaidView,
+                   rice|RiceWindow:gradient org|RiceOrgChart">
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="rice|RiceWindow:gradient uml|UmlDiagramCanvas">

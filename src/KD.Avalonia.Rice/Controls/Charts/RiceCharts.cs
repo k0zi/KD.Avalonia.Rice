@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 
 namespace KD.Avalonia.Rice.Controls.Charts;
 
@@ -152,7 +153,27 @@ public class RiceRadarChart : RiceCategoryChartBase
     public static readonly StyledProperty<bool> IsFilledProperty =
         AvaloniaProperty.Register<RiceRadarChart, bool>(nameof(IsFilled), true);
 
-    static RiceRadarChart() => RegisterLayout(IsFilledProperty);
+    public static readonly StyledProperty<double> MinimumProperty =
+        AvaloniaProperty.Register<RiceRadarChart, double>(nameof(Minimum), double.NaN);
+
+    public static readonly StyledProperty<double> MaximumProperty =
+        AvaloniaProperty.Register<RiceRadarChart, double>(nameof(Maximum), double.NaN);
+
+    static RiceRadarChart() => RegisterLayout(IsFilledProperty, MinimumProperty, MaximumProperty);
+
+    /// <summary>The value at the center; NaN (default): 0.</summary>
+    public double Minimum
+    {
+        get => GetValue(MinimumProperty);
+        set => SetValue(MinimumProperty, value);
+    }
+
+    /// <summary>The value at the edge, e.g. 5 for ratings from 1 to 5; NaN (default): a round number from the data.</summary>
+    public double Maximum
+    {
+        get => GetValue(MaximumProperty);
+        set => SetValue(MaximumProperty, value);
+    }
 
     public bool IsFilled
     {
@@ -160,7 +181,7 @@ public class RiceRadarChart : RiceCategoryChartBase
         set => SetValue(IsFilledProperty, value);
     }
 
-    private protected override ChartScene BuildScene(ChartLayoutContext context) => CategoryLayouts.Radar(context, Data, IsFilled);
+    private protected override ChartScene BuildScene(ChartLayoutContext context) => CategoryLayouts.Radar(context, Data, IsFilled, Minimum, Maximum);
 }
 
 // ---- part of a whole ----
@@ -283,7 +304,44 @@ public class RiceHeatmapChart : RiceChartBase
     public static readonly StyledProperty<HeatmapData?> DataProperty =
         AvaloniaProperty.Register<RiceHeatmapChart, HeatmapData?>(nameof(Data));
 
-    static RiceHeatmapChart() => RegisterData(DataProperty);
+    public static readonly StyledProperty<double> MinimumProperty =
+        AvaloniaProperty.Register<RiceHeatmapChart, double>(nameof(Minimum), double.NaN);
+
+    public static readonly StyledProperty<double> MaximumProperty =
+        AvaloniaProperty.Register<RiceHeatmapChart, double>(nameof(Maximum), double.NaN);
+
+    public static readonly StyledProperty<Func<HeatmapCell, Color?>?> CellColorSelectorProperty =
+        AvaloniaProperty.Register<RiceHeatmapChart, Func<HeatmapCell, Color?>?>(nameof(CellColorSelector));
+
+    static RiceHeatmapChart()
+    {
+        RegisterData(DataProperty);
+        RegisterLayout(MinimumProperty, MaximumProperty, CellColorSelectorProperty);
+    }
+
+    /// <summary>The value of the faintest color; NaN (default): the least of the data.</summary>
+    public double Minimum
+    {
+        get => GetValue(MinimumProperty);
+        set => SetValue(MinimumProperty, value);
+    }
+
+    /// <summary>The value of the strongest color; NaN (default): the greatest of the data.</summary>
+    public double Maximum
+    {
+        get => GetValue(MaximumProperty);
+        set => SetValue(MaximumProperty, value);
+    }
+
+    /// <summary>
+    /// Colors of your own, for values that stand for states rather than amounts; null for a cell: the color of its value.
+    /// The scale under the grid is left out.
+    /// </summary>
+    public Func<HeatmapCell, Color?>? CellColorSelector
+    {
+        get => GetValue(CellColorSelectorProperty);
+        set => SetValue(CellColorSelectorProperty, value);
+    }
 
     public HeatmapData? Data
     {
@@ -291,7 +349,7 @@ public class RiceHeatmapChart : RiceChartBase
         set => SetValue(DataProperty, value);
     }
 
-    private protected override ChartScene BuildScene(ChartLayoutContext context) => XYLayouts.Heatmap(context, Data, ShowValues);
+    private protected override ChartScene BuildScene(ChartLayoutContext context) => XYLayouts.Heatmap(context, Data, ShowValues, Minimum, Maximum, CellColorSelector);
 }
 
 /// <summary>Running total: each step a bar from the previous total, up (positive) or down (negative); totals from zero.</summary>

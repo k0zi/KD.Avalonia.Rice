@@ -135,6 +135,17 @@ public static class MarkdownSamples
             end
         ```
 
+        Flowcharts take their own colors from `style`, `classDef` / `class` and `linkStyle` (not in high contrast):
+
+        ```mermaid
+        flowchart LR
+            Build --> Test --> Deploy
+            Test -->|fails| Fix:::bad --> Build
+            classDef bad fill:#f96,stroke:#c30,stroke-width:2px
+            style Deploy fill:#2da44e,color:#fff
+            linkStyle 2 stroke:#c30,stroke-dasharray:4 3,color:#c30
+        ```
+
         ## Sequence diagram
 
         ```mermaid

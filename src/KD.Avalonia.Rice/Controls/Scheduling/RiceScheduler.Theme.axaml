@@ -49,16 +49,27 @@
       <ControlTemplate>
         <Border Name="PART_Root" Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-          <Border Name="PART_DayCircle" Width="24" Height="24" CornerRadius="12" Margin="4,2,0,0"
-                  HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{TemplateBinding ShowDayNumber}">
-            <TextBlock Name="PART_DayNumber" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
+          <Panel>
+            <!-- Framed too: the tint alone is hard to see in a high contrast theme. -->
+            <Border Name="PART_Selection" Background="{DynamicResource RiceSchedulerSelectionBrush}"
+                    BorderBrush="{DynamicResource RiceAccentBrush}" BorderThickness="1" IsVisible="False" IsHitTestVisible="False" />
+            <Border Name="PART_DayCircle" Width="24" Height="24" CornerRadius="12" Margin="4,2,0,0"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{TemplateBinding ShowDayNumber}">
+              <TextBlock Name="PART_DayNumber" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
 
     <Style Selector="^:weekend">
       <Setter Property="Background" Value="{DynamicResource RiceSchedulerOffHoursBrush}" />
+    </Style>
+    <Style Selector="^:holiday">
+      <Setter Property="Background" Value="{DynamicResource RiceSchedulerHolidayBrush}" />
+    </Style>
+    <Style Selector="^:selected /template/ Border#PART_Selection">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="^:other-month /template/ TextBlock#PART_DayNumber">
       <Setter Property="Foreground" Value="{DynamicResource RiceForegroundMutedBrush}" />

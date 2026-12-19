@@ -110,7 +110,7 @@ CodeDecorators.Register("csharp", () => new MyRoslynDecorator()); // covers "cs"
 Every code control without a `Decorator` of its own then colors the language with it, code blocks of the Markdown view
 included; the controls already showing code decorate it again. `CodeDecorators.For(language)` gives the registered
 decorator, else the built in `RegexCodeDecorator` (C#, XML / XAML / HTML, JSON, JavaScript / TypeScript, Python, bash,
-SQL, YAML, PlantUML, Mermaid), else null; `Unregister` takes a registration back.
+SQL, YAML, PlantUML, Mermaid, .NET IL), else null; `Unregister` takes a registration back.
 
 ## Styling
 
