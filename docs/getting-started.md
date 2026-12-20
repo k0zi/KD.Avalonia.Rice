@@ -48,6 +48,21 @@
 
 4. Use [`RiceWindow`](rice-window.md) as the base of your windows.
 
+The package has builds for .NET 10 and .NET 11.
+
+## Trimming and native AOT
+
+The library is trimmable and works in native AOT apps (`<PublishAot>true</PublishAot>`) without warnings. Two controls
+use reflection on your own types and behave differently there:
+
+- [`RicePropertyGrid`](rice-property-grid.md#trimming-and-native-aot) shows only the properties the compiler kept:
+  register the types it shows with `RicePropertyGrid.RegisterType<T>()`.
+- [`RiceTabView`](rice-tab-view.md#tearing-tabs-off) may give a torn off view an `ObservableCollection<object?>`
+  instead of a collection of the type of your `ItemsSource`.
+
+In your own XAML use compiled bindings (`x:DataType`); a reflection binding (`new Binding("Name")`,
+`{ReflectionBinding}`) has the same limit as the property grid.
+
 ## Options (`RiceOptions`)
 
 | Property | Default | Description |

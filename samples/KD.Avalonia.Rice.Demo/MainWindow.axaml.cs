@@ -74,6 +74,8 @@ public partial class MainWindow : RiceWindow
         });
     }
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "The typed expression has only literals, no columns with types of their own.")]
     private static IEnumerable<RiceCommandItem> Calculate(string expression)
     {
         if (expression.Length == 0)

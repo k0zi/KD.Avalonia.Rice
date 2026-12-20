@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -361,6 +362,8 @@ public class RiceTabView : TabControl
         return window;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Without a constructor left by trimming, the fallback is used.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Without a constructor left by trimming, the fallback is used.")]
     private static IList NewListLike(IList source)
     {
         var type = source.GetType();

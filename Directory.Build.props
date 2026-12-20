@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- The library and its tests build for all of these; the demo and the tools are apps and build for one of them
+         (e.g. -p:AppTargetFramework=net11.0 to try the other). -->
+    <LibraryTargetFrameworks>net10.0;net11.0</LibraryTargetFrameworks>
+    <AppTargetFramework Condition="'$(AppTargetFramework)' == ''">net10.0</AppTargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -13,8 +16,8 @@
     <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" PrivateAssets="all" Condition="!Exists('packages.config')" />
   </ItemGroup>
 
-  <!-- Reminds to bump version.json to the current year.month (do not use "nbgv set-version", it drops publicReleaseRefSpec). -->
-  <Target Name="CheckCalendarVersion" BeforeTargets="Build" Condition="'$(MSBuildProjectName)' == 'KD.Avalonia.Rice'">
+  <!-- Once per build (not per target framework): reminds to bump version.json to the current year.month (do not use "nbgv set-version", it drops publicReleaseRefSpec). -->
+  <Target Name="CheckCalendarVersion" BeforeTargets="Build" Condition="'$(MSBuildProjectName)' == 'KD.Avalonia.Rice' and '$(TargetFramework)' == ''">
     <PropertyGroup>
       <_ExpectedCalendarVersion>$([System.DateTime]::Now.ToString("yy")).$([System.DateTime]::Now.Month)</_ExpectedCalendarVersion>
       <_VersionJson>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)version.json'))</_VersionJson>

@@ -2,6 +2,7 @@
   <!-- Controls on screen, in a headless Avalonia: Avalonia.Headless.XUnit targets xunit v3, which runs the tests from
        an executable host, so these live apart from the xunit 2 tests of KD.Avalonia.Rice.Tests. -->
   <PropertyGroup>
+    <TargetFrameworks>$(LibraryTargetFrameworks)</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>

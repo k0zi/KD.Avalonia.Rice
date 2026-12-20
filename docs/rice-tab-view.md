@@ -82,6 +82,9 @@ and `TearOff(index, screenPosition)`. Override `CreateTearOffView()` / `CreateTe
 what is created. Moving needs `Items` or a modifiable `IList` source on both sides, and an item the target collection
 accepts (a typed collection refuses other types; the tab then stays).
 
+In a trimmed or native AOT app the new view may get an `ObservableCollection<object?>` instead of the type of your
+`ItemsSource`; override `CreateTearOffView()` if your code depends on the type.
+
 ## Properties, methods and events
 
 | Member | Default | Description |

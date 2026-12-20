@@ -30,7 +30,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Restore
         run: dotnet restore KD.Avalonia.Rice.slnx
@@ -54,8 +56,35 @@ jobs:
             ${{ env.PACKAGE_DIR }}/*.snupkg
           if-no-files-found: error
 
+  # The trim and AOT warnings of the whole app, dependencies included, only show up in a native build.
+  native-aot:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        framework: [ net10.0, net11.0 ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Publish the demo as a native executable
+        run: >
+          dotnet publish samples/KD.Avalonia.Rice.Demo -c Release -r linux-x64
+          -p:AppTargetFramework=${{ matrix.framework }}
+          -p:PublishAot=true
+          -p:TreatWarningsAsErrors=true
+          -p:GeneratePackageOnBuild=false
+
   publish:
-    needs: build
+    needs: [ build, native-aot ]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-latest
     permissions:

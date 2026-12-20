@@ -25,6 +25,8 @@ texts with resizable halves, hover, Ctrl+click navigation and an editable new si
 PlantUML), dialogs with the system icons (`RiceDialog`), toast notifications (`RiceToast`), a Markdown view with syntax colored code and Mermaid diagrams (`MarkdownView`, `MermaidView`) and 23 chart
 controls (column, bar, line, area, pie, donut, radar, scatter, bubble, heatmap, funnel, treemap, waterfall, gantt, gauge, …).
 
+Targets .NET 10 and .NET 11, and works in trimmed and [native AOT](docs/getting-started.md#trimming-and-native-aot) apps.
+
 ## Screenshots
 
 All screenshots come from the [demo app](samples/KD.Avalonia.Rice.Demo) (window 1200×760, click for full size). Every page
@@ -403,6 +405,19 @@ and saves them light and dark as PNG files, plus the theme gallery. Run it after
 dotnet run --project tools/KD.Avalonia.Rice.Screenshots              # into docs/images
 dotnet run --project tools/KD.Avalonia.Rice.Screenshots -- out/shots # into another folder
 ```
+
+## Target frameworks and native AOT
+
+The library and its tests build for .NET 10 and .NET 11, so building the repository needs the .NET 11 SDK (and the
+.NET 10 runtime to run the tests of both). The demo and the tools build for .NET 10; `-p:AppTargetFramework=net11.0`
+builds them for .NET 11.
+
+```sh
+# The demo as a native executable (needs clang or gcc; on Windows the C++ build tools):
+dotnet publish samples/KD.Avalonia.Rice.Demo -c Release -r linux-x64 -p:PublishAot=true
+```
+
+CI publishes it for both frameworks and fails on any trim or AOT warning.
 
 ## Versioning & NuGet package
 

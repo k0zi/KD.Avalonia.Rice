@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Development tool: renders the demo pages headless into docs/images. Not packed and not shipped. -->
   <PropertyGroup>
+    <TargetFramework>$(AppTargetFramework)</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>

@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using KD.Avalonia.Rice.Controls;
 
 namespace KD.Avalonia.Rice.Demo;
 
@@ -15,6 +16,10 @@ public partial class PropertyGridPage : UserControl
     public PropertyGridPage()
     {
         InitializeComponent();
+        // Only needed when the app is trimmed or compiled to native code.
+        RicePropertyGrid.RegisterType<EditorSettings>();
+        RicePropertyGrid.RegisterType<AuthorInfo>();
+        RicePropertyGrid.RegisterType<CardSpacing>();
         PropertyGrid.SelectedObject = _settings;
         AddTagButton.Click += (_, _) => _settings.Tags.Add($"tag{_settings.Tags.Count + 1}");
         PropertyGrid.PropertyValueChanged += (_, e) => ChangeLog.Text = $"{e.Path}: {e.OldValue} → {e.NewValue}";

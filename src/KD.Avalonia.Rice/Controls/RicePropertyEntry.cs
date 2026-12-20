@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
 
@@ -55,7 +56,8 @@ public sealed class RicePropertyEntry
     /// The browsable public instance properties of <paramref name="type"/> (not indexers, not
     /// <c>[Browsable(false)]</c> / <c>[Display(AutoGenerateField = false)]</c>), in declaration order.
     /// </summary>
-    public static IReadOnlyList<RicePropertyEntry> FromType(Type type)
+    public static IReadOnlyList<RicePropertyEntry> FromType(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type)
     {
         var entries = new List<RicePropertyEntry>();
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))

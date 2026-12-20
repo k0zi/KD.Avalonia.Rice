@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Development tool: not packed and not shipped with the library. -->
   <PropertyGroup>
+    <TargetFramework>$(AppTargetFramework)</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <IsPackable>false</IsPackable>

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 using Avalonia;
@@ -273,6 +274,20 @@ public class RicePropertyGrid : TemplatedControl
         UpdateDescription();
     }
 
+    /// <summary>
+    /// Keeps the properties of <typeparamref name="T"/> in trimmed and native AOT apps, where the compiler removes the
+    /// ones it sees no use of: the grid only reads them by reflection, so they would be missing from it. Call it at
+    /// startup for the type of <see cref="SelectedObject"/> and for each object or struct type expanded inside it.
+    /// Other apps do not need it.
+    /// </summary>
+    public static void RegisterType<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>()
+    {
+        lock (EntryCache)
+            EntryCache[typeof(T)] = RicePropertyEntry.FromType(typeof(T));
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2067",
+        Justification = "The type of a shown object is only known at runtime; trimmed apps keep its properties with RegisterType.")]
     private static IReadOnlyList<RicePropertyEntry> Entries(Type type)
     {
         lock (EntryCache)
@@ -727,6 +742,8 @@ public class RicePropertyGrid : TemplatedControl
         private static int CountOf(object? value) => value is ICollection collection ? collection.Count : -1;
 
         // The type argument of IList<T> / IEnumerable<T> (index 0) or of IDictionary<K, V> (index 1 = V); arrays too.
+        [UnconditionalSuppressMessage("Trimming", "IL2070",
+            Justification = "IEnumerable<> and IDictionary<,> are used here, so types implementing them keep them.")]
         private static Type? ElementType(Type type, int argument)
         {
             if (type.IsArray)
@@ -737,6 +754,12 @@ public class RicePropertyGrid : TemplatedControl
             return generic?.GetGenericArguments()[argument];
         }
 
+        // The converters of the framework's own types are always there; a type's own one is named by its
+        // [TypeConverter], which keeps its constructor. A type without one falls back to read-only text.
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "See above.")]
+        [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "See above.")]
+        private static TypeConverter ConverterOf(Type type) => TypeDescriptor.GetConverter(type);
+
         private static bool IsExpandableType(Type type)
         {
             if (type.IsPrimitive || type.IsEnum || type.IsPointer || type == typeof(string) || type == typeof(object)
@@ -744,7 +767,7 @@ public class RicePropertyGrid : TemplatedControl
                 || typeof(Task).IsAssignableFrom(type))
                 return false;
             // Values written as text (Guid, TimeSpan, Uri, Version, …) are scalars, even if they have properties.
-            var converter = TypeDescriptor.GetConverter(type);
+            var converter = ConverterOf(type);
             if (converter is not ExpandableObjectConverter && converter.CanConvertFrom(typeof(string)))
                 return false;
             return typeof(IEnumerable).IsAssignableFrom(type) || Entries(type).Count > 0;
@@ -795,7 +818,7 @@ public class RicePropertyGrid : TemplatedControl
             if (_type == typeof(string))
                 return TextEditor(v => v as string ?? "", text => text);
 
-            var converter = TypeDescriptor.GetConverter(_type);
+            var converter = ConverterOf(_type);
             if (!_isReadOnly && _type != typeof(object) && converter.CanConvertFrom(typeof(string)) && converter.CanConvertTo(typeof(string)))
             {
                 return TextEditor(
@@ -840,7 +863,8 @@ public class RicePropertyGrid : TemplatedControl
         {
             var box = new ComboBox
             {
-                ItemsSource = Enum.GetValues(_type),
+                // Not Enum.GetValues(Type): it creates an array of the enum type, which native AOT may not have code for.
+                ItemsSource = Enum.GetValuesAsUnderlyingType(_type).Cast<object>().Select(v => Enum.ToObject(_type, v)).ToArray(),
                 IsEnabled = !_isReadOnly,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };

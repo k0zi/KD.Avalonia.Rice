@@ -45,6 +45,7 @@ public partial class DockLayoutPage : UserControl
                 item.IsExpanded = false;
         };
         _options.PropertyChanged += (_, _) => ApplyOptions();
+        RicePropertyGrid.RegisterType<CodeEditorOptions>(); // for native AOT
         PropertyGrid.SelectedObject = _options;
         OutputText.Text = "Build started…\nKD.Avalonia.Rice -> bin/Debug/net10.0/KD.Avalonia.Rice.dll\nBuild succeeded. 0 warnings, 0 errors.";
 

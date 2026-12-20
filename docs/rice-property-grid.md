@@ -80,6 +80,19 @@ Text boxes write the value while typing; an invalid text (or a setter that throw
 old value. If the object implements `INotifyPropertyChanged`, changes made elsewhere show up in the grid right away;
 otherwise call `RefreshValues()`.
 
+## Trimming and native AOT
+
+The grid reads the properties by reflection. A trimmed or native AOT app only keeps the properties its code uses, so the
+others would be missing from the grid, without an error. Register the types at startup, also those of the nested objects
+and structs (strings, numbers, collections and other framework types need nothing):
+
+```csharp
+RicePropertyGrid.RegisterType<EditorSettings>();
+RicePropertyGrid.RegisterType<AuthorInfo>();   // the type of EditorSettings.Author
+```
+
+Other apps do not need it.
+
 ## Properties, methods and events
 
 | Member | Default | Description |
@@ -94,6 +107,7 @@ otherwise call `RefreshValues()`.
 | `SelectedEntry` | | The `RicePropertyEntry` of the selected row. |
 | `RefreshValues()` | | Reads every value again. |
 | `ExpandAll(expanded, depth)` | | Expands / collapses the object and collection rows, `depth` levels deep (default 1). |
+| `RegisterType<T>()` (static) | | Keeps the properties of `T` in [trimmed and native AOT apps](#trimming-and-native-aot). |
 | `PropertyValueChanged` event | | After an editor changed a value: `e.Path` ("FontSize", "Author.Name", "Tags[2]"), `e.Entry` (null for list and dictionary items), `e.OldValue`, `e.NewValue`. A change of a struct's property raises it for the struct too. |
 
 `RicePropertyEntry.FromType(type)` returns the rows of a type (name, category, description, read-only, range) if you want
