@@ -16,10 +16,24 @@
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </ScrollViewer>
         </Border>
       </ControlTemplate>
     </Setter>
+
+    <!-- one line: the items stand in a row, the start is cut and the end stays in view -->
+    <Style Selector="^:single-line">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </Setter>
+      <Style Selector="^ /template/ ScrollViewer#PART_ScrollViewer">
+        <Setter Property="HorizontalScrollBarVisibility" Value="Hidden" />
+      </Style>
+    </Style>
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type rice:RiceBreadcrumbItem}" TargetType="rice:RiceBreadcrumbItem">
@@ -54,7 +68,7 @@
     <Style Selector="^:first /template/ mi|MaterialIcon#PART_Separator">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="^:not(:last):pointerover">
+    <Style Selector="^:not(:last):pointerover, ^:has-menu:pointerover">
       <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
       <Style Selector="^ /template/ Border#PART_Root">
         <Setter Property="Background" Value="{DynamicResource RiceHoverBrush}" />

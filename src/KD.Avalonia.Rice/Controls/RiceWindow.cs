@@ -32,6 +32,14 @@ public class RiceWindow : Window
     public static readonly StyledProperty<object?> TitleBarContentProperty =
         AvaloniaProperty.Register<RiceWindow, object?>(nameof(TitleBarContent));
 
+    /// <summary>Content at the right of the title bar, just before its buttons; it keeps its width when the bar is narrow.</summary>
+    public static readonly StyledProperty<object?> TitleBarRightContentProperty =
+        AvaloniaProperty.Register<RiceWindow, object?>(nameof(TitleBarRightContent));
+
+    /// <summary>Whether the title bar shows the title text; the window keeps its <c>Title</c> for the task bar either way.</summary>
+    public static readonly StyledProperty<bool> ShowTitleProperty =
+        AvaloniaProperty.Register<RiceWindow, bool>(nameof(ShowTitle), true);
+
     public static readonly StyledProperty<RiceAppInfo> AppInfoProperty =
         AvaloniaProperty.Register<RiceWindow, RiceAppInfo>(nameof(AppInfo));
 
@@ -115,6 +123,26 @@ public class RiceWindow : Window
     {
         get => GetValue(TitleBarContentProperty);
         set => SetValue(TitleBarContentProperty, value);
+    }
+
+    /// <summary>
+    /// Content placed at the right of the title bar, before the theme and window buttons – a toolbar, a search box. It
+    /// keeps its width; <see cref="TitleBarContent"/> gives way (is cut) when the window is narrow.
+    /// </summary>
+    public object? TitleBarRightContent
+    {
+        get => GetValue(TitleBarRightContentProperty);
+        set => SetValue(TitleBarRightContentProperty, value);
+    }
+
+    /// <summary>
+    /// <c>false</c> hides the title text in the title bar (the icon stays), for apps whose title bar content names
+    /// the document or project itself. The window's <c>Title</c> is still what the task bar and window switcher show.
+    /// </summary>
+    public bool ShowTitle
+    {
+        get => GetValue(ShowTitleProperty);
+        set => SetValue(ShowTitleProperty, value);
     }
 
     /// <summary>

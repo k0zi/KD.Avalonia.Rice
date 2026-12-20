@@ -28,6 +28,25 @@ With `TrimOnClick` a click on a parent level removes the levels after it – fro
 a modifiable `IList` such as an `ObservableCollection` – which is "navigate back" in one line. Without it, handle
 `ItemClicked` / `Command` and change the path yourself.
 
+## One line, segments with menus
+
+An editor's navigation bar or a status bar path – one line, the current location always in view, a segment opening the
+items next to it:
+
+```xml
+<rice:RiceBreadcrumb IsSingleLine="True" ItemsSource="{Binding Scopes}" FlyoutProvider="{Binding SiblingsMenu}" />
+```
+
+```csharp
+// The menu of a segment, from its data item; null keeps the click (ItemClicked / Command).
+crumbs.FlyoutProvider = item => item is Scope scope ? MenuOf(scope.Siblings) : null;
+```
+
+With `IsSingleLine` the segments never wrap; when they do not fit, the start is cut (scrolled out) and the last
+segment stays in view, also when the path grows or the room shrinks. A segment with a menu – its own
+`RiceBreadcrumbItem.Flyout`, or one the `FlyoutProvider` gives for its item – opens it on click instead of navigating;
+the last segment does too.
+
 ## Properties and events
 
 | Member | Default | Description |
@@ -37,10 +56,13 @@ a modifiable `IList` such as an `ObservableCollection` – which is "navigate ba
 | `TrimOnClick` | `false` | Removes the levels after the clicked one. Set `Handled` in `ItemClicked` to skip it once. |
 | `ItemClicked` event | | `e.Item` (the data item or the `RiceBreadcrumbItem`), `e.Index`. |
 | `TrimAfter(index)` | | Removes the levels after `index`. |
+| `IsSingleLine` | `false` | One line: no wrapping, the start cut, the current location in view (`:single-line`). |
+| `FlyoutProvider` | `null` | `Func<object?, FlyoutBase?>`: a segment's menu from its item, opened on click instead of navigating. |
 
-`RiceBreadcrumbItem` has an optional `Icon` (`IImage`, `MaterialIconKind`, string or control) and is at most 240 px wide.
+`RiceBreadcrumbItem` has an optional `Icon` (`IImage`, `MaterialIconKind`, string or control) and `Flyout` (a menu it
+opens on click), and is at most 240 px wide.
 
 ## Styling
 
-`RiceBreadcrumbItem` pseudo classes: `:first` (no chevron), `:last` (current location), `:has-icon`. The items flow in a
-`WrapPanel`, so a long path wraps instead of being cut; change `ItemsPanel` for a single line.
+`RiceBreadcrumbItem` pseudo classes: `:first` (no chevron), `:last` (current location), `:has-icon`, `:has-menu`. The items flow in a
+`WrapPanel`, so a long path wraps instead of being cut; `IsSingleLine` keeps it on one line.

@@ -512,4 +512,110 @@ public class DockLayoutViewTests
         Assert.Equal(other.Output, button.Tag);
         Assert.Equal(other.Layout.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "PART_BottomStrip"), button.GetVisualParent());
     }
+
+    // ---- Panes declared closed, the tab in front -------------------------------------------------------------------
+
+    [AvaloniaFact]
+    public void A_pane_declared_closed_starts_closed_and_shows_in_the_group_of_its_kind()
+    {
+        RiceDockPane? problems = null;
+        var ide = Open(setUp: layout =>
+        {
+            problems = new RiceDockPane { Name = "problems", Header = "Problems", Dock = DockSide.Bottom, Group = "bottom", StartsClosed = true };
+            layout.Children.Add(problems);
+        });
+        Assert.False(problems!.IsOpen);
+        Assert.Contains(problems, ide.Layout.ClosedPanes);
+        Assert.DoesNotContain(ide.Groups(), g => g.Node.Panes.Contains(problems));
+
+        problems.Show();
+        ide.Settle();
+        Assert.True(problems.IsOpen);
+        Assert.Same(ide.GroupOf(ide.Output), ide.GroupOf(problems)); // with Output and Errors, not a group of its own
+        Assert.True(problems.IsSelectedInGroup);
+
+        ide.Layout.ResetLayout();
+        ide.Settle();
+        Assert.False(problems.IsOpen);
+        Assert.False(problems.IsSelectedInGroup);
+        Assert.True(ide.Output.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void A_saved_layout_wins_over_starts_closed_and_one_that_does_not_know_the_pane_leaves_it_closed()
+    {
+        RiceDockPane? problems = null;
+        var ide = Open(setUp: layout =>
+        {
+            problems = new RiceDockPane { Name = "problems", Header = "Problems", Dock = DockSide.Bottom, Group = "bottom", StartsClosed = true };
+            layout.Children.Add(problems);
+        });
+        problems!.Show();
+        ide.Settle();
+        var withProblems = ide.Layout.SaveLayout();
+        problems.Close();
+        ide.Settle();
+
+        Assert.True(ide.Layout.RestoreLayout(withProblems));
+        ide.Settle();
+        Assert.True(problems.IsOpen);
+
+        // a layout saved before the pane existed
+        var before = Open();
+        var old = before.Layout.SaveLayout();
+        Assert.True(ide.Layout.RestoreLayout(old));
+        ide.Settle();
+        Assert.False(problems.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void Only_the_tab_in_front_is_selected_in_its_group()
+    {
+        var ide = Open();
+        ide.Output.Show();
+        ide.Settle();
+        Assert.True(ide.Output.IsSelectedInGroup);
+        Assert.False(ide.Errors.IsSelectedInGroup);
+
+        ide.Errors.Show();
+        ide.Settle();
+        Assert.False(ide.Output.IsSelectedInGroup);
+        Assert.True(ide.Errors.IsSelectedInGroup);
+
+        ide.Errors.IsCollapsed = true; // auto hidden: on its strip, not a tab
+        ide.Settle();
+        Assert.False(ide.Errors.IsSelectedInGroup);
+        Assert.True(ide.Output.IsSelectedInGroup);
+
+        ide.Output.Close();
+        ide.Settle();
+        Assert.False(ide.Output.IsSelectedInGroup);
+    }
+
+    [AvaloniaFact]
+    public void Hidden_tool_tabs_leave_the_title_of_the_pane_in_front_and_the_menu_switches_between_them()
+    {
+        var ide = Open(setUp: layout => layout.HideToolTabs = true);
+        var bottom = ide.GroupOf(ide.Output);
+        Assert.Same(bottom, ide.GroupOf(ide.Errors));
+        Assert.Empty(ide.Tabs(bottom));
+        Assert.DoesNotContain(":has-tabs", bottom.Classes);
+        Assert.NotEmpty(ide.Tabs(ide.DocumentGroup)); // documents keep their tabs
+
+        var menu = bottom.BuildMenu();
+        var panes = menu.Items.OfType<MenuItem>().TakeWhile(i => i.ToggleType == MenuItemToggleType.Radio).ToList();
+        Assert.Equal(["Output", "Errors"], panes.Select(i => i.Header));
+        var front = ide.Output.IsSelectedInGroup ? "Output" : "Errors";
+        Assert.Equal(front, panes.Single(i => i.IsChecked).Header);
+
+        var other = panes.Single(i => !i.IsChecked);
+        other.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ide.Settle();
+        Assert.Equal(other.Header, ide.Output.IsSelectedInGroup ? "Output" : "Errors");
+
+        ide.Layout.HideToolTabs = false;
+        ide.Settle();
+        Assert.Equal(2, ide.Tabs(ide.GroupOf(ide.Output)).Count());
+        Assert.DoesNotContain(ide.GroupOf(ide.Output).BuildMenu().Items.OfType<MenuItem>(), i => i.ToggleType == MenuItemToggleType.Radio);
+    }
 }

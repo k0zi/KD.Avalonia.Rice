@@ -32,13 +32,18 @@
       </Button>
     </StackPanel>
 
+    <ContentPresenter Name="RightContentPresenter" DockPanel.Dock="Right" VerticalAlignment="Center"
+                      Content="{Binding $parent[rice:RiceWindow].TitleBarRightContent}"
+                      IsVisible="{Binding $parent[rice:RiceWindow].TitleBarRightContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
     <Image DockPanel.Dock="Left" Width="18" Height="18" Margin="10,0,8,0"
            Source="{Binding $parent[rice:RiceWindow].AppInfo.Icon}"
            IsVisible="{Binding $parent[rice:RiceWindow].AppInfo.Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="SemiBold"
+    <TextBlock Name="TitleText" DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="SemiBold"
+               IsVisible="{Binding $parent[rice:RiceWindow].ShowTitle}"
                Margin="2,0,12,0" TextTrimming="CharacterEllipsis"
                Text="{Binding $parent[rice:RiceWindow].Title}" />
-    <ContentPresenter VerticalAlignment="Center"
+    <ContentPresenter Name="ContentPresenter" VerticalAlignment="Center" ClipToBounds="True"
                       Content="{Binding $parent[rice:RiceWindow].TitleBarContent}" />
   </DockPanel>
 </UserControl>

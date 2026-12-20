@@ -46,7 +46,12 @@ public class RiceActivityBarItem : ListBoxItem
     public static readonly RoutedEvent<RoutedEventArgs> ClickEvent =
         RoutedEvent.Register<RiceActivityBarItem, RoutedEventArgs>(nameof(Click), RoutingStrategies.Bubble);
 
+    /// <summary>A tool window the item opens and hides, see <see cref="Pane"/>.</summary>
+    public static readonly StyledProperty<RiceDockPane?> PaneProperty =
+        AvaloniaProperty.Register<RiceActivityBarItem, RiceDockPane?>(nameof(Pane));
+
     private string? _badgeText;
+    private IDisposable[] _paneSubscriptions = [];
 
     public object? Icon
     {
@@ -92,6 +97,19 @@ public class RiceActivityBarItem : ListBoxItem
         set => SetValue(CommandParameterProperty, value);
     }
 
+    /// <summary>
+    /// A tool window of a <see cref="RiceDockLayout"/>: a click shows it (a closed one at its place, one behind another
+    /// tab comes to the front) or, when it is the tab in front, closes it. The item is lit (<c>:open</c>) while the
+    /// pane is in front of its group, takes the pane's <c>Icon</c> and <c>Header</c> unless it has its own, and is not
+    /// selected by the bar: put such items in the bar's <c>Header</c> or <c>Footer</c>, or among its items next to
+    /// the views.
+    /// </summary>
+    public RiceDockPane? Pane
+    {
+        get => GetValue(PaneProperty);
+        set => SetValue(PaneProperty, value);
+    }
+
     public event EventHandler<RoutedEventArgs>? Click
     {
         add => AddHandler(ClickEvent, value);
@@ -105,9 +123,27 @@ public class RiceActivityBarItem : ListBoxItem
 
     protected virtual void OnClick()
     {
+        if (Pane is { } pane)
+        {
+            if (pane.IsSelectedInGroup)
+                pane.Close();
+            else
+                pane.Show();
+        }
         RaiseEvent(new RoutedEventArgs(ClickEvent));
         if (Command?.CanExecute(CommandParameter) == true)
             Command.Execute(CommandParameter);
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        if (Pane is null)
+        {
+            base.OnPointerPressed(e);
+            return;
+        }
+        // a pane's item is a button: the bar does not select it
+        e.Handled = true;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -121,6 +157,12 @@ public class RiceActivityBarItem : ListBoxItem
     protected override void OnKeyDown(KeyEventArgs e)
     {
         var activate = !e.Handled && e.Key is Key.Enter or Key.Space;
+        if (activate && Pane is not null)
+        {
+            OnClick(); // before the bar sees the key: it would select the item
+            e.Handled = true;
+            return;
+        }
         base.OnKeyDown(e);
         if (activate)
         {
@@ -147,6 +189,35 @@ public class RiceActivityBarItem : ListBoxItem
         {
             PseudoClasses.Set(":right", Side == Dock.Right);
         }
+        else if (change.Property == PaneProperty)
+        {
+            foreach (var subscription in _paneSubscriptions)
+                subscription.Dispose();
+            _paneSubscriptions = [];
+            PseudoClasses.Set(":open", false);
+            if (change.GetNewValue<RiceDockPane?>() is { } pane)
+            {
+                _paneSubscriptions =
+                [
+                    Bind(IconProperty, pane.GetObservable(RiceDockPane.IconProperty), BindingPriority.Style),
+                    Bind(HeaderProperty, pane.GetObservable(HeaderedContentControl.HeaderProperty), BindingPriority.Style),
+                    pane.GetObservable(RiceDockPane.IsSelectedInGroupProperty).Subscribe(new Observer<bool>(open => PseudoClasses.Set(":open", open))),
+                ];
+            }
+        }
+    }
+
+    private sealed class Observer<T>(Action<T> next) : IObserver<T>
+    {
+        public void OnCompleted()
+        {
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+
+        public void OnNext(T value) => next(value);
     }
 
     /// <summary>

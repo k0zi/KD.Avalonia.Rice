@@ -79,23 +79,25 @@ public class RiceActivityBar : ListBox
         var commands = new List<RiceCommandItem>();
         foreach (var item in Items)
         {
+            if (item is RiceActivityBarSeparator)
+                continue;
             if (item is RiceActivityBarItem barItem)
             {
                 if (barItem.Header is string { Length: > 0 } title)
-                    commands.Add(Command(title, barItem.Icon, () => SelectedItem = barItem));
+                    commands.Add(Command(title, barItem.Icon, barItem.Pane is null ? () => SelectedItem = barItem : barItem.PerformClick));
             }
             else if (item?.ToString() is { Length: > 0 } text)
             {
                 commands.Add(Command(text, null, () => SelectedItem = item));
             }
         }
-        var footerItems = Footer switch
+        static IEnumerable<RiceActivityBarItem> Buttons(object? content) => content switch
         {
             RiceActivityBarItem single => [single],
             Panel panel => panel.Children.OfType<RiceActivityBarItem>(),
             _ => [],
         };
-        foreach (var footerItem in footerItems)
+        foreach (var footerItem in Buttons(Header).Concat(Buttons(Footer)))
         {
             if (footerItem.Header is string { Length: > 0 } title)
                 commands.Add(Command(title, footerItem.Icon, footerItem.PerformClick));
@@ -118,8 +120,15 @@ public class RiceActivityBar : ListBox
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
         new RiceActivityBarItem();
 
-    protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey) =>
-        NeedsContainer<RiceActivityBarItem>(item, out recycleKey);
+    protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey)
+    {
+        if (item is RiceActivityBarSeparator)
+        {
+            recycleKey = null;
+            return false; // its own container, never selected
+        }
+        return NeedsContainer<RiceActivityBarItem>(item, out recycleKey);
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

@@ -216,6 +216,7 @@ public class RiceDockGroupView : TemplatedControl
                     _paneHost.Children.Add(pane);
                 }
                 pane.IsVisible = pane == selected;
+                pane.IsSelectedInGroup = pane == selected;
             }
         }
 
@@ -225,8 +226,9 @@ public class RiceDockGroupView : TemplatedControl
         if (Node.IsDocument && _topTabsHost is { } column)
             column.Width = placement == DocumentTabPlacement.Top ? double.NaN : Layout.DocumentTabColumnWidth;
         var strip = Node.IsDocument ? _topTabs : _bottomTabs;
-        var showTabs = Node.IsDocument || Node.Panes.Count > 1
-                       || (Layout.AlwaysShowToolTabs && Mode != ViewMode.Flyout && Node.Panes.Count > 0);
+        var showTabs = Node.IsDocument
+                       || (!Layout.HideToolTabs
+                           && (Node.Panes.Count > 1 || (Layout.AlwaysShowToolTabs && Mode != ViewMode.Flyout && Node.Panes.Count > 0)));
         _topTabs?.Children.Clear();
         _bottomTabs?.Children.Clear();
         if (strip is not null && showTabs)
@@ -498,7 +500,10 @@ public class RiceDockGroupView : TemplatedControl
             Place(_emptyHost, Node.Panes.Count == 0 ? EmptyContent : null);
     }
 
-    private void ShowMenu(Control anchor)
+    private void ShowMenu(Control anchor) => BuildMenu().ShowAt(anchor);
+
+    // The group's options menu (the chevron in its title bar).
+    internal MenuFlyout BuildMenu()
     {
         var selected = Node.Selected;
         var menu = new MenuFlyout();
@@ -510,6 +515,22 @@ public class RiceDockGroupView : TemplatedControl
         }
 
         var all = Node.Panes.ToList();
+        if (!Node.IsDocument && Layout.HideToolTabs && all.Count > 1)
+        {
+            // no tabs to click: the group's panes, the one in front checked
+            foreach (var pane in all)
+            {
+                var item = new MenuItem
+                {
+                    Header = RiceDockTab.HeaderText(pane.Header),
+                    ToggleType = MenuItemToggleType.Radio,
+                    IsChecked = pane == selected,
+                };
+                item.Click += (_, _) => Layout.ActivatePane(pane);
+                menu.Items.Add(item);
+            }
+            menu.Items.Add(new Separator());
+        }
         if (Mode == ViewMode.Docked)
             Item(RiceStrings.DockFloat, all.All(p => p.CanFloat), () => Layout.FloatPanes(all, null));
         else
@@ -527,7 +548,7 @@ public class RiceDockGroupView : TemplatedControl
         Item(RiceStrings.DockClose, selected?.CanClose == true, () => { if (selected is not null) Layout.ClosePane(selected); });
         if (!Node.IsDocument)
             AddClosedPanes(menu);
-        menu.ShowAt(anchor);
+        return menu;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

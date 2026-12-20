@@ -68,9 +68,17 @@ public class RiceDockPane : HeaderedContentControl
     public static readonly DirectProperty<RiceDockPane, bool> IsFloatingProperty =
         AvaloniaProperty.RegisterDirect<RiceDockPane, bool>(nameof(IsFloating), o => o.IsFloating);
 
+    /// <summary>The declared state is closed: the pane is known to the layout and shown with <see cref="Show"/>.</summary>
+    public static readonly StyledProperty<bool> StartsClosedProperty =
+        AvaloniaProperty.Register<RiceDockPane, bool>(nameof(StartsClosed));
+
+    public static readonly DirectProperty<RiceDockPane, bool> IsSelectedInGroupProperty =
+        AvaloniaProperty.RegisterDirect<RiceDockPane, bool>(nameof(IsSelectedInGroup), o => o.IsSelectedInGroup);
+
     private double? _defaultSize;
     private bool _isOpen;
     private bool _isFloating;
+    private bool _isSelectedInGroup;
 
     public DockSide Dock
     {
@@ -183,6 +191,28 @@ public class RiceDockPane : HeaderedContentControl
     {
         get => _isFloating;
         internal set => SetAndRaise(IsFloatingProperty, ref _isFloating, value);
+    }
+
+    /// <summary>
+    /// Starts closed (not for documents): the pane is not in the layout at first, nor after
+    /// <see cref="RiceDockLayout.ResetLayout"/> or when a saved layout does not know it; <see cref="Show"/> puts it at
+    /// its declared side, in the group of an open pane with the same <see cref="Group"/>. A typical use: tool windows
+    /// opened from an activity bar or a menu.
+    /// </summary>
+    public bool StartsClosed
+    {
+        get => GetValue(StartsClosedProperty);
+        set => SetValue(StartsClosedProperty, value);
+    }
+
+    /// <summary>
+    /// The pane is the tab shown in its group (docked or floating): open and not behind another tab. An auto hidden
+    /// pane is not, even while it slides out.
+    /// </summary>
+    public bool IsSelectedInGroup
+    {
+        get => _isSelectedInGroup;
+        internal set => SetAndRaise(IsSelectedInGroupProperty, ref _isSelectedInGroup, value);
     }
 
     /// <summary>The layout the pane belongs to.</summary>

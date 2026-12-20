@@ -57,6 +57,37 @@ private void OnActivityChanged(object? sender, SelectionChangedEventArgs e)
 - **Header**: optional content above the items, e.g. the app's logo.
 - **Right side**: `Side="Right"` (dock the bar to the right) moves the border and the selection indicator to the left
   edge, toward the content.
+- **Separators**: `RiceActivityBarSeparator` draws a short line between groups, in the items, the header or the footer;
+  it is never selected or focused.
+
+## Tool window stripes
+
+An item with a `Pane` works a tool window of a [`RiceDockLayout`](rice-dock-layout.md), as the stripes of an IDE: a
+click shows the pane (a closed one at its place, one behind another tab comes to the front) and closes it when it is
+the tab in front. The item is lit (`:open`) while its pane is in front of its group, takes the pane's `Icon` and
+`Header` unless it sets its own, and is not selected by the bar (also with Enter / Space). Panes that start closed
+(`StartsClosed`) keep the editor roomy until their icon is clicked.
+
+```xml
+<rice:RiceActivityBar Side="Right" DockPanel.Dock="Right">
+  <rice:RiceActivityBar.Header>
+    <StackPanel>
+      <rice:RiceActivityBarItem Pane="{Binding #Database}" />
+      <rice:RiceActivityBarItem Pane="{Binding #Coverage}" />
+      <rice:RiceActivityBarSeparator />
+      <rice:RiceActivityBarItem Pane="{Binding #Requests}" />
+    </StackPanel>
+  </rice:RiceActivityBar.Header>
+</rice:RiceActivityBar>
+
+<rice:RiceDockLayout>
+  <rice:RiceDockPane Name="Database" Header="Database" Icon="{x:Static icons:MaterialIconKind.Database}"
+                     Dock="Right" Group="right" StartsClosed="True" />
+  …
+</rice:RiceDockLayout>
+```
+
+The left bar can hold the views (selected items) on top and the tool windows of the bottom in its `Footer`.
 
 ## Properties
 
@@ -80,11 +111,13 @@ control theme and can be set as usual.
 | `Header` | Name of the item: its tool tip and its title in the command palette. A tool tip set explicitly wins. |
 | `Badge` | A count (`3`; above 99 `99+`, 0 hides it), any text in a pill, or `True` / `""` for a dot. Null or `False`: none. |
 | `Command`, `CommandParameter`, `Click` | Run on click and Enter / Space. |
+| `Pane` | A `RiceDockPane` the item shows and hides, see [Tool window stripes](#tool-window-stripes). |
 
-Pseudo classes of the item for styling: `:selected`, `:badge`, `:dot`, `:right`.
+Pseudo classes of the item for styling: `:selected`, `:open` (its `Pane` is in front), `:badge`, `:dot`, `:right`.
 
 ## Command palette
 
 In a `RiceWindow` the [command palette](rice-command-palette.md) lists the items of the activity bars on screen under
-"Go to" (like those of the side menu, `IncludeNavigationCommands`): an item gets selected, a footer item clicked.
+"Go to" (like those of the side menu, `IncludeNavigationCommands`): an item gets selected, a header or footer item
+and an item with a `Pane` clicked.
 Only items with a text `Header` are listed. `GetNavigationCommands()` returns the same commands for a palette of your own.

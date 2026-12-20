@@ -95,6 +95,9 @@ pane, and the strips at the edges are named regions ("Hidden tool windows, left"
   strip button, so the work is seen while the pane is behind another tab or auto hidden.
 - **`AlwaysShowToolTabs`** gives a tool window group its row of tabs at its foot even with one pane ("titled tabs"), so
   every place names the windows it holds.
+- **`HideToolTabs`** does the opposite, for IDEs with tool window stripes: a tool window group shows no tabs, only the
+  title of the pane in front. Its panes are switched from [activity bar items](rice-activity-bar.md#tool-window-stripes)
+  bound to them, or from the group's menu (the chevron in its title), which lists them with the one in front checked.
 - **`EdgeArrangement`** decides who owns the corners: `Free` (the default) keeps the tree as declared and docked,
   `BottomFullWidth` stretches the top and bottom tool windows across the whole width, `SidesFullHeight` (for an
   ultrawide screen) runs the side tool windows down the whole height with the top and bottom ones between them. Every
@@ -115,6 +118,14 @@ pane, and the strips at the edges are named regions ("Hidden tool windows, left"
 - A **right click on a strip** offers Dock and Close for an auto hidden pane, and Show for each closed pane of that
   side; the chevron menu of a tool window group and a right click on its row of tabs list the closed panes of its side
   too. `PaneOpened` is raised when a closed or new pane is shown, e.g. to keep a "View › Tool Windows" menu checked.
+- **`StartsClosed`** on a pane: it is declared but starts closed – tool windows opened from an activity bar or a menu,
+  so the editor has room at first. `ResetLayout()` closes it again; a saved layout that has it open opens it, one saved
+  before the pane existed leaves it closed. Its first `Show()` puts it into the group of an open pane with the same
+  `Group`, otherwise at its `Dock` side:
+
+  ```xml
+  <rice:RiceDockPane Name="Databases" Header="Database" Dock="Right" Group="right" StartsClosed="True" />
+  ```
 
 ## Adding, closing and showing panes from code
 
@@ -172,6 +183,7 @@ Layout.ResetLayout();             // every pane open at its declared place and s
 | `ClosePane(pane)`, `ShowPane(pane)`, `ActivatePane(pane)`, `FloatPane(pane)`, `RemovePane(pane)` | | See above. |
 | `SaveLayout()`, `RestoreLayout(json)`, `ResetLayout()` | | See above. |
 | `AlwaysShowToolTabs` | `false` | A tool window group shows its tab even alone (titled tabs). |
+| `HideToolTabs` | `false` | Tool window groups show no tabs, only the title of the pane in front; switched from [activity bar items](rice-activity-bar.md#tool-window-stripes) or the group's menu. Wins over `AlwaysShowToolTabs`. |
 | `EdgeArrangement` | `Free` | The corners to the top and bottom (`BottomFullWidth`) or to the sides (`SidesFullHeight`). |
 | `DocumentTabPlacement` | `Top` | The document tabs in a row on top, or in a column on the `Left` or the `Right`. |
 | `DocumentTabColumnWidth` | `200` | The width of a column of document tabs. |
@@ -196,7 +208,9 @@ Layout.ResetLayout();             // every pane open at its declared place and s
 | `CanCollapse`, `CanClose`, `CanFloat`, `CanMove` | `true` | Offer auto hide, close, float, dragging. |
 | `Id` | `null` | Key in the saved layout; `Name` when not set. |
 | `IsBusy` | `false` | Work in progress: a spinner on the title, the tab and the strip button. |
+| `StartsClosed` | `false` | Declared closed (not documents): not in the layout at first, after `ResetLayout()` or when a saved layout does not know it; `Show()` puts it at its `Dock` side, with an open pane of the same `Group`. |
 | `IsOpen`, `IsFloating` | | Read only: shown somewhere / in a floating window. |
+| `IsSelectedInGroup` | | Read only: the tab shown in its group (open, not behind another tab, not auto hidden), e.g. to light an activity bar icon. |
 
 Methods: `Close()`, `Show()`, `Float()`, `ToggleCollapsed()`.
 

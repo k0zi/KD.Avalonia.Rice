@@ -97,6 +97,8 @@ public static class RiceStrings
     public static string DockPin { get; set; } = "Dock";
     /// <summary>Tooltip of the menu button in the title bar of a dock pane.</summary>
     public static string DockOptions { get; set; } = "Window position";
+    /// <summary>Tooltip of the "…" button of a status bar that lists the items without room.</summary>
+    public static string StatusBarMore { get; set; } = "More";
     public static string DockFloat { get; set; } = "Float";
     public static string DockDock { get; set; } = "Dock";
     public static string DockAsDocument { get; set; } = "Dock as tabbed document";

@@ -60,6 +60,14 @@ public class RiceDockLayout : TemplatedControl
         AvaloniaProperty.Register<RiceDockLayout, bool>(nameof(AlwaysShowToolTabs));
 
     /// <summary>
+    /// Tool window groups show no row of tabs, only the title of the pane in front: the panes are switched from
+    /// activity bar items (<see cref="RiceActivityBarItem.Pane"/>) or the group's menu, as in IDEs with tool window
+    /// stripes. Wins over <see cref="AlwaysShowToolTabs"/>. Default false.
+    /// </summary>
+    public static readonly StyledProperty<bool> HideToolTabsProperty =
+        AvaloniaProperty.Register<RiceDockLayout, bool>(nameof(HideToolTabs));
+
+    /// <summary>
     /// Where the document groups show their tabs: in a row on top (the default), or in a column on the left or the
     /// right, one tab under the other with its whole name.
     /// </summary>
@@ -191,6 +199,13 @@ public class RiceDockLayout : TemplatedControl
     {
         get => GetValue(EmptyContentProperty);
         set => SetValue(EmptyContentProperty, value);
+    }
+
+    /// <inheritdoc cref="HideToolTabsProperty"/>
+    public bool HideToolTabs
+    {
+        get => GetValue(HideToolTabsProperty);
+        set => SetValue(HideToolTabsProperty, value);
     }
 
     /// <inheritdoc cref="AlwaysShowToolTabsProperty"/>
@@ -332,11 +347,13 @@ public class RiceDockLayout : TemplatedControl
             foreach (var pane in panes)
                 Register(pane);
             EmptyContent ??= Children.FirstOrDefault(c => c is not RiceDockPane);
-            _model = DockModel.Build(panes.Where(p => !(p.IsCollapsed && p.Dock != DockSide.Document)));
-            foreach (var pane in panes.Where(p => p.IsCollapsed && p.Dock != DockSide.Document))
+            _model = DockModel.Build(panes.Where(p => !(p.IsCollapsed && p.Dock != DockSide.Document) && !StartsClosed(p)));
+            foreach (var pane in panes.Where(p => p.IsCollapsed && p.Dock != DockSide.Document && !StartsClosed(p)))
                 _autoHidden.Add((pane, pane.Dock));
             foreach (var pane in panes)
                 pane.IsOpen = true;
+            foreach (var pane in panes.Where(StartsClosed))
+                CloseDeclared(pane);
             foreach (var pane in added)
                 Place(pane);
         }
@@ -447,7 +464,7 @@ public class RiceDockLayout : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if ((change.Property == EmptyContentProperty || change.Property == AlwaysShowToolTabsProperty
+        if ((change.Property == EmptyContentProperty || change.Property == AlwaysShowToolTabsProperty || change.Property == HideToolTabsProperty
              || change.Property == KeepClosedPanesOnStripProperty || change.Property == DocumentTabPlacementProperty
              || change.Property == DocumentTabColumnWidthProperty) && _built)
             Rebuild();
@@ -536,6 +553,7 @@ public class RiceDockLayout : TemplatedControl
         Take(pane, remember: true);
         _closed.Add(pane);
         pane.IsOpen = false;
+        pane.IsSelectedInGroup = false;
         Detach(pane);
         Rebuild();
         RaiseEvent(new RiceDockPaneEventArgs(PaneClosedEvent, pane));
@@ -733,6 +751,7 @@ public class RiceDockLayout : TemplatedControl
     {
         // Whatever moves, the layout is shown whole again.
         _maximized = null;
+        pane.IsSelectedInGroup = false; // its new group (if any) selects it again when it is shown
         if (_model.GroupOf(pane) is { } group)
         {
             if (remember)
@@ -772,6 +791,19 @@ public class RiceDockLayout : TemplatedControl
     }
 
     // Puts a pane back: into its last group when that is still docked, next to a pane that shared it, else at its side.
+    private static bool StartsClosed(RiceDockPane pane) => pane.StartsClosed && pane.Dock != DockSide.Document;
+
+    // A pane declared closed: known, on no strip or group, shown later at its declared side.
+    private void CloseDeclared(RiceDockPane pane)
+    {
+        if (!_closed.Contains(pane))
+            _closed.Add(pane);
+        _lastSide[pane] = pane.Dock;
+        pane.IsOpen = false;
+        pane.IsSelectedInGroup = false;
+        Detach(pane);
+    }
+
     private void Place(RiceDockPane pane)
     {
         _maximized = null;
@@ -789,6 +821,14 @@ public class RiceDockLayout : TemplatedControl
                 _lastGroup[pane] = sibling;
                 return;
             }
+        }
+        // never placed yet: the group of an open pane of the same Group, if there is one
+        if (!_lastGroup.ContainsKey(pane) && pane.Group is { Length: > 0 } name
+            && _known.Where(p => p != pane && p.Group == name).Select(p => _model.GroupOf(p)).OfType<DockGroupNode>().FirstOrDefault() is { } mates)
+        {
+            DockModel.AddToGroup(mates, [pane]);
+            _lastGroup[pane] = mates;
+            return;
         }
         var side = _lastSide.TryGetValue(pane, out var s) ? s : pane.Dock;
         _lastGroup[pane] = _model.DockToEdge([pane], side, pane.Size);
@@ -1310,7 +1350,9 @@ public class RiceDockLayout : TemplatedControl
             pane.IsOpen = true;
             SetCollapsed(pane, false);
         }
-        _model = DockModel.Build(_known);
+        _model = DockModel.Build(_known.Where(p => !StartsClosed(p)));
+        foreach (var pane in _known.Where(StartsClosed))
+            CloseDeclared(pane);
         Rebuild();
         OnLayoutChanged();
     }
@@ -1395,6 +1437,7 @@ public class RiceDockLayout : TemplatedControl
             foreach (var pane in _known)
             {
                 pane.IsOpen = !_closed.Contains(pane);
+                pane.IsSelectedInGroup = false; // the group views select theirs when they are built
                 pane.IsFloating = false;
                 SetCollapsed(pane, _autoHidden.Any(a => a.Pane == pane));
                 if (_model.GroupOf(pane) is { } group)
@@ -1402,7 +1445,12 @@ public class RiceDockLayout : TemplatedControl
             }
             // Panes the saved layout does not know (e.g. new in this version) start at their declared place.
             foreach (var pane in _known.Where(p => !used.Contains(p)))
-                Place(pane);
+            {
+                if (StartsClosed(pane))
+                    CloseDeclared(pane);
+                else
+                    Place(pane);
+            }
             foreach (var (floating, panes) in floatingGroups)
             {
                 var node = new DockGroupNode(false);

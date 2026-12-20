@@ -28,6 +28,7 @@
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceInfoBar.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceEmptyState.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceBreadcrumb.Theme.axaml" />
+        <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceStatusBar.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceSegmentedControl.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceSkeleton.Theme.axaml" />
         <ResourceInclude Source="avares://KD.Avalonia.Rice/Controls/RiceCommandPalette.Theme.axaml" />

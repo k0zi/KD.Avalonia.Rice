@@ -15,7 +15,7 @@ Controls that follow the theme: side menu with sub items (`RiceSideMenu`), an ic
 activity bar (`RiceActivityBar`), card (`RiceCard`), group box
 (`RiceGroupBox`), chat (`RiceChat`), an AI assistant chat with streamed answers, tool calls, permission questions and model / effort / permission mode selectors (`RiceAiChat`), progress ring and bar (`RiceProgressRing`, `RiceProgressBar`), busy spinner (`RiceSpinner`), loading overlay (`RiceLoadingOverlay`), a startup splash screen with name, version and loading progress (`RiceSplashScreen`), a theme
 selector (`ThemeSelector`, `ThemeDialog`), font selector (`FontSelector`), info bar (`RiceInfoBar`), empty state (`RiceEmptyState`), skeleton
-placeholders (`RiceSkeleton`), breadcrumb (`RiceBreadcrumb`), segmented control (`RiceSegmentedControl`), tabs with close
+placeholders (`RiceSkeleton`), breadcrumb (`RiceBreadcrumb`), status bar (`RiceStatusBar`), segmented control (`RiceSegmentedControl`), tabs with close
 buttons and drag to reorder (`RiceTabView`), an Office like ribbon (`RiceRibbon`), a Ctrl+Shift+P command palette (`RiceCommandPalette`), a property grid
 (`RicePropertyGrid`), an activity timeline (`RiceTimeline`), a kanban board with drag and drop (`RiceKanbanBoard`), a light
 code editor with syntax colors and line numbers (`RiceCodeEditor`), a read only code view with squiggles, search hits and

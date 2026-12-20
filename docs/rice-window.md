@@ -41,7 +41,9 @@ can be set per window; the title bar icon is `AppInfo.Icon`, so set `AppInfo` to
 | `ShowThemeToggle` | `true` | Light bulb button that switches light / dark for the session. |
 | `ShowThemeSettingsButton` | `false` | Gear button that opens the [`ThemeDialog`](theme-selector.md). |
 | `ShowAboutButton` | `false` | Info button that opens the about dialog. |
-| `TitleBarContent` | `null` | Extra content in the title bar, between the title and the buttons. |
+| `TitleBarContent` | `null` | Extra content in the title bar, between the title and the buttons; cut when the bar is narrow. |
+| `TitleBarRightContent` | `null` | Content at the right of the title bar, right before its buttons (a toolbar); keeps its width. |
+| `ShowTitle` | `true` | `false` hides the title text in the title bar (the icon stays); the task bar still shows `Title`. |
 | `AppInfo` | `RiceOptions.AppInfo` | Metadata shown by the about dialog. |
 | `CornerRadius` | `RiceOptions.WindowCornerRadius` (15) | Window corners; `0` = square. |
 | `Material` | `RiceOptions.WindowMaterial` (`Gradient`) | `Gradient` puts soft accent colors behind the content, `Solid` keeps the plain theme background, see [Gradient background](#gradient-background). |
@@ -88,6 +90,31 @@ public MainWindow()
 
 The empty part of the title bar stays draggable; interactive controls placed there (buttons, text boxes) receive the
 clicks themselves.
+
+An IDE-like title bar – the project and branch on the left, the run toolbar on the right, no title text:
+
+```xml
+<rice:RiceWindow Title="{Binding WindowTitle}" ShowTitle="False">
+  <rice:RiceWindow.TitleBarContent>
+    <StackPanel Orientation="Horizontal">
+      <Button Classes="subtle" Content="MyProject ▾" />
+      <Button Classes="subtle" Content="main ▾" />
+    </StackPanel>
+  </rice:RiceWindow.TitleBarContent>
+  <rice:RiceWindow.TitleBarRightContent>
+    <StackPanel Orientation="Horizontal">
+      <ComboBox Classes="rice-titlebar" ItemsSource="{Binding Configurations}" />
+      <Button Classes="rice-titlebar-tool success"><icons:MaterialIcon Kind="Play" /></Button>
+    </StackPanel>
+  </rice:RiceWindow.TitleBarRightContent>
+</rice:RiceWindow>
+```
+
+When the window gets narrow, `TitleBarContent` is cut and `TitleBarRightContent` keeps its place before the buttons.
+
+Classes for title bar toolbars: `Button.rice-titlebar-tool` is a flat, rounded icon button the height of the bar's
+content (`.success` / `.danger` color its icon – Run, Stop); `ComboBox.rice-titlebar` is a borderless drop-down that
+highlights under the pointer ("Debug ▾"). `Button.rice-titlebar` stays the square window button.
 
 ## Rounded corners
 

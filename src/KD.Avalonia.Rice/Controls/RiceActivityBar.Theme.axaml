@@ -42,6 +42,19 @@
     </Style>
   </ControlTheme>
 
+  <ControlTheme x:Key="{x:Type rice:RiceActivityBarSeparator}" TargetType="rice:RiceActivityBarSeparator">
+    <Setter Property="Background" Value="{DynamicResource RiceBorderBrush}" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="0,6" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" />
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
   <ControlTheme x:Key="{x:Type rice:RiceActivityBarItem}" TargetType="rice:RiceActivityBarItem">
     <Setter Property="Foreground" Value="{DynamicResource RiceForegroundBrush}" />
     <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemBackgroundBrush}" />
@@ -106,6 +119,22 @@
       <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemPressedBrush}" />
     </Style>
     <Style Selector="^:selected">
+      <Style Selector="^ /template/ Border#PART_Background">
+        <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemSelectedBrush}" />
+      </Style>
+      <Style Selector="^:pointerover /template/ Border#PART_Background">
+        <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemSelectedHoverBrush}" />
+      </Style>
+      <Style Selector="^ /template/ Border#PART_Indicator">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_IconPresenter">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource RiceAccentBrush}" />
+      </Style>
+    </Style>
+    <!-- a tool window item (Pane) whose pane is in front: lit as a selected one -->
+    <Style Selector="^:open">
       <Style Selector="^ /template/ Border#PART_Background">
         <Setter Property="Background" Value="{DynamicResource RiceSideMenuItemSelectedBrush}" />
       </Style>

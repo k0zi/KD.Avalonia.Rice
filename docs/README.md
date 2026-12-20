@@ -23,7 +23,8 @@ themes that every control relies on.
 | [RiceInfoBar](rice-info-bar.md) | Message bar in the page: info / success / warning / error, with action and close button |
 | [RiceEmptyState](rice-empty-state.md) | Placeholder for a view without data: icon, title, description and buttons |
 | [RiceSkeleton](rice-skeleton.md) | Shimmering placeholder in the shape of content that is still loading |
-| [RiceBreadcrumb](rice-breadcrumb.md) | Path of the current location with clickable parent levels |
+| [RiceBreadcrumb](rice-breadcrumb.md) | Path of the current location with clickable parent levels, on one line or wrapped, segments with menus |
+| [RiceStatusBar](rice-status-bar.md) | IDE status bar: a path on the left, items on the right, the ones without room in a "…" menu |
 | [RiceSegmentedControl](rice-segmented-control.md) | Row of linked buttons, one of them selected |
 | [RiceTabView](rice-tab-view.md) | Tabs with icons, close buttons, drag to reorder and a "+" button |
 | [RiceRibbon](rice-ribbon.md) | Office like ribbon: tabs of command groups that collapse when narrow, minimizable, Alt key tips |
